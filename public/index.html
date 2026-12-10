@@ -1,1 +1,29 @@
-<!doctype html><title>LocalPilot</title>
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LocalPilot</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><span class="logo">◆</span> LocalPilot<small>yerel görev ajanı</small></div>
+  <nav>
+    <a href="#/dashboard" data-nav="dashboard">Panel</a>
+    <a href="#/tasks" data-nav="tasks">Görevler</a>
+    <a href="#/approvals" data-nav="approvals">Onaylar <span id="approvalBadge" class="badge" hidden>0</span></a>
+    <a href="#/history" data-nav="history">Geçmiş ve çıktılar</a>
+    <a href="#/settings" data-nav="settings">Ayarlar</a>
+  </nav>
+  <div class="sidefoot">
+    <div id="modelChip" class="chip">model: …</div>
+    <div id="liveChip" class="chip">canlı bağlantı: …</div>
+    <button id="themeBtn" class="ghost">☀︎ / ☾ tema</button>
+  </div>
+</aside>
+<main id="app"></main>
+<div id="toast" class="toast" hidden></div>
+<script src="/app.js" type="module"></script>
+</body>
+</html>

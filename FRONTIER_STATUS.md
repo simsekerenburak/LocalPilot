@@ -48,3 +48,11 @@ Bu dosyanın altındaki "İlerleme günlüğü"ne bak.
 
 ## İlerleme günlüğü
 - 10 Ara: repo, BEŞ tabanı commit'i, durum dosyası
+- 10 Ara: çekirdek (DB, policy, araçlar, diff+onay, Workers AI adaptörü, orchestrator, API) + arayüz (Panel, Görevler, Onaylar, Geçmiş, Ayarlar). 28 otomatik test geçiyor (test adaptörüyle; gerçek-model testi değil). Arayüz önizlemesi Playwright ile kontrol edildi, konsol hatası yok.
+
+## Yarın sabah sırası (11 Ara)
+1. **Burak:** Cloudflare panelinde Workers AI izinli API token oluştur; `.env` dosyasına `CF_ACCOUNT_ID` ve `CF_API_TOKEN` yaz (`.env.example`'dan kopyala).
+2. Windows'ta `npm start` → http://127.0.0.1:7600 → iki demo görevini gerçek modelle çalıştır. Model JSON'da zorlanırsa `LP_MODEL` ile değiştir.
+3. `scripts/live-smoke.js` (ölçüm betiği) yaz, N tekrar ile gerçek başarı oranı/süre ölç → TEST_REPORT.md
+4. README, CONTRIBUTIONS.md, AI_DISCLOSURE.md, DEVPOST_DRAFT.md, DEMO_SCRIPT.md
+5. Demo videosu, GitHub push (Burak yapar), Devpost gönderimi (Burak yapar). Hedef: 12 Ara 14:00 TSİ

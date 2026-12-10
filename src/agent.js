@@ -88,7 +88,8 @@ export class Agent extends EventEmitter {
     const ws = this.listWorkspaces().find((w) => w.id === workspace);
     if (!ws) throw new PolicyError("bad_workspace", `İzinli çalışma alanı değil: ${workspace}`);
     const model = this.modelFactory();
-    const title = prompt.trim().split("\n")[0].slice(0, 80);
+    const first = prompt.trim().split("\n")[0];
+    const title = first.length <= 70 ? first : first.slice(0, 70).replace(/\s+\S*$/, "") + "…";
     const id = this.db.createTask({ title, prompt: prompt.trim(), workspace, run_dir: "", model: model.name });
     const runDir = path.join(this.dataDir, "runs", `task-${id}`);
     T.copyWorkspace(path.join(this.workspacesDir, workspace), runDir);
