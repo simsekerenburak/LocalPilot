@@ -1,0 +1,87 @@
+// Model adapters. Only "workersai" is a real AI model.
+// "scripted" replays fixed responses and exists ONLY for automated tests;
+// the UI labels it as a test adapter so it can never be mistaken for an AI demo.
+
+export const DEFAULT_MODEL = "@cf/qwen/qwen3-30b-a3b-fp8";
+
+export function createModel(kind = process.env.LP_MODEL_PROVIDER || "workersai", opts = {}) {
+  if (kind === "workersai") return workersAI(opts);
+  if (kind === "scripted") return scripted(opts.script || []);
+  throw new Error(`Bilinmeyen model sağlayıcısı: ${kind}`);
+}
+
+function workersAI({ accountId = process.env.CF_ACCOUNT_ID, token = process.env.CF_API_TOKEN, model = process.env.LP_MODEL || DEFAULT_MODEL, fetchImpl = fetch } = {}) {
+  return {
+    name: `workersai:${model}`,
+    isReal: true,
+    configured: Boolean(accountId && token),
+    async chat(messages, { signal } = {}) {
+      if (!accountId || !token) throw new Error("Workers AI yapılandırılmamış: CF_ACCOUNT_ID ve CF_API_TOKEN ortam değişkenleri gerekli (.env).");
+      const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${model}`;
+      const res = await fetchImpl(url, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ messages, max_tokens: 2048, temperature: 0.2 }),
+        signal,
+      });
+      const text = await res.text();
+      let body;
+      try { body = JSON.parse(text); } catch { body = null; }
+      if (!res.ok || !body?.success) {
+        const msg = body?.errors?.map((e) => e.message).join("; ") || text.slice(0, 300);
+        throw new Error(`Workers AI hatası (HTTP ${res.status}): ${redact(msg, token)}`);
+      }
+      const r = body.result ?? {};
+      let content = r.response ?? r.choices?.[0]?.message?.content ?? r.output_text ?? "";
+      if (typeof content !== "string") content = JSON.stringify(content);
+      return { content: stripThinking(content), usage: r.usage ?? null };
+    },
+  };
+}
+
+function scripted(script) {
+  let i = 0;
+  return {
+    name: "scripted-test-adapter",
+    isReal: false,
+    configured: true,
+    async chat(messages) {
+      const step = script[i++];
+      if (step === undefined) throw new Error("Test betiği bitti.");
+      const content = typeof step === "function" ? step(messages) : step;
+      return { content: typeof content === "string" ? content : JSON.stringify(content), usage: null };
+    },
+  };
+}
+
+export function stripThinking(s) {
+  return s.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+}
+
+export function redact(s, ...secrets) {
+  let out = String(s);
+  for (const x of secrets) if (x && x.length >= 6) out = out.split(x).join("***");
+  return out;
+}
+
+// Pull the first JSON object out of a model reply (tolerates ```json fences and chatter).
+export function extractJson(text) {
+  const s = stripThinking(String(text));
+  const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidates = fence ? [fence[1], s] : [s];
+  for (const c of candidates) {
+    const start = c.indexOf("{");
+    if (start < 0) continue;
+    let depth = 0, inStr = false, esc = false;
+    for (let i = start; i < c.length; i++) {
+      const ch = c[i];
+      if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
+      if (ch === '"') inStr = true;
+      else if (ch === "{") depth++;
+      else if (ch === "}" && --depth === 0) {
+        try { return JSON.parse(c.slice(start, i + 1)); } catch { break; }
+      }
+    }
+  }
+  throw new Error("Model cevabında geçerli JSON yok.");
+}

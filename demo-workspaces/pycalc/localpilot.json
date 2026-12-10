@@ -1,0 +1,5 @@
+{
+  "name": "pycalc",
+  "description": "Small Python statistics library (stats.py) with unittest tests in tests/.",
+  "test_command": ["{python}", "-m", "unittest", "discover", "-s", "tests", "-v"]
+}

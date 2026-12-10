@@ -1,0 +1,4 @@
+{
+  "name": "sales-csv",
+  "description": "Synthetic sales data (data/sales.csv, 48 rows, Sep-Nov 2026). No tests; reports go to reports/."
+}

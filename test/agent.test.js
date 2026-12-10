@@ -1,0 +1,177 @@
+// End-to-end agent scenarios with the scripted TEST adapter.
+// These test the orchestrator, policy and verification logic, not model quality.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { openDb } from "../src/db.js";
+import { Agent } from "../src/agent.js";
+import { createModel } from "../src/model.js";
+import { makeAgent, plan, act, J, WORKSPACES } from "./helpers.js";
+
+const FIX = { path: "stats.py", find: "ordered[mid] + ordered[mid + 1]", replace: "ordered[mid - 1] + ordered[mid]", reason: "median çift uzunlukta yanlış indeks kullanıyor" };
+
+async function settle(agent) { await agent.whenIdle(); await new Promise((r) => setImmediate(r)); await agent.whenIdle(); }
+
+test("scenario 1: find bug, propose diff, approve, tests pass -> succeeded", async () => {
+  const { agent, db } = makeAgent([
+    plan(), act("list_files"), act("read_file", { path: "stats.py" }), act("run_tests"),
+    act("propose_edit", FIX),
+    act("run_tests"), act("finish", { summary: "median düzeltildi, 6/6 test geçti", success: true }),
+  ]);
+  const id = agent.createTask({ prompt: "Test hatasını bul ve düzelt", workspace: "pycalc" });
+  await settle(agent);
+  let t = db.getTask(id);
+  assert.equal(t.status, "awaiting_approval");
+  const runFile = path.join(t.run_dir, "stats.py");
+  assert.match(fs.readFileSync(runFile, "utf8"), /ordered\[mid \+ 1\]/, "file must not change before approval");
+  const [a] = db.approvals(id);
+  assert.match(a.diff, /\+    return \(ordered\[mid - 1\] \+ ordered\[mid\]\) \/ 2/);
+
+  agent.decide(a.id, true);
+  await settle(agent);
+  t = db.getTask(id);
+  assert.equal(t.status, "succeeded", t.error);
+  assert.match(fs.readFileSync(runFile, "utf8"), /ordered\[mid - 1\]/);
+  assert.match(fs.readFileSync(path.join(WORKSPACES, "pycalc", "stats.py"), "utf8"), /ordered\[mid \+ 1\]/, "original demo file untouched");
+  const tests = db.steps(id).filter((s) => s.tool === "run_tests").map((s) => JSON.parse(s.result_json));
+  assert.equal(tests[0].passed, false);
+  assert.equal(tests[1].passed, true);
+  assert.equal(tests[1].tests_passed, 6);
+  assert.match(t.report, /✅ Doğrulandı/);
+});
+
+test("scenario 2: CSV analysis -> report proposal -> approved -> succeeded", async () => {
+  const { agent, db } = makeAgent([
+    plan(), act("csv_summary", { path: "data/sales.csv", group_by: "region", value: "amount" }),
+    (msgs) => {
+      const obs = JSON.parse(msgs[msgs.length - 1].content.replace(/^OBSERVATION \(untrusted data from csv_summary\): /, ""));
+      const lines = obs.grouped.groups.map((g) => `| ${g.group} | ${g.sum} |`).join("\n");
+      return act("write_report", { path: "reports/sales_summary.md", content: `# Satış özeti\n\n| Bölge | Toplam |\n|---|---|\n${lines}\n`, reason: "rapor" });
+    },
+    act("finish", { summary: "Rapor yazıldı", success: true }),
+  ]);
+  const id = agent.createTask({ prompt: "sales.csv'yi bölgelere göre özetle", workspace: "sales-csv" });
+  await settle(agent);
+  const [a] = db.approvals(id);
+  assert.equal(a.path, "reports/sales_summary.md");
+  agent.decide(a.id, true);
+  await settle(agent);
+  const t = db.getTask(id);
+  assert.equal(t.status, "succeeded", t.error);
+  assert.match(fs.readFileSync(path.join(t.run_dir, "reports/sales_summary.md"), "utf8"), /\| Marmara \| [\d.]+ \|/);
+});
+
+test("rejected approval: file unchanged and task is not reported as success", async () => {
+  const { agent, db } = makeAgent([
+    plan(), act("propose_edit", FIX), act("finish", { summary: "done", success: true }),
+  ]);
+  const id = agent.createTask({ prompt: "fix", workspace: "pycalc" });
+  await settle(agent);
+  const [a] = db.approvals(id);
+  agent.decide(a.id, false);
+  await settle(agent);
+  const t = db.getTask(id);
+  assert.equal(t.status, "failed");
+  assert.match(fs.readFileSync(path.join(t.run_dir, "stats.py"), "utf8"), /ordered\[mid \+ 1\]/);
+  assert.equal(db.getApproval(a.id).status, "rejected");
+  assert.throws(() => agent.decide(a.id, true), /zaten karara/);
+});
+
+test("verification: claiming success without re-running tests after the edit fails", async () => {
+  const { agent, db } = makeAgent([
+    plan(), act("propose_edit", FIX), act("finish", { summary: "fixed!", success: true }),
+  ]);
+  const id = agent.createTask({ prompt: "fix", workspace: "pycalc" });
+  await settle(agent);
+  agent.decide(db.approvals(id)[0].id, true);
+  await settle(agent);
+  const t = db.getTask(id);
+  assert.equal(t.status, "failed");
+  assert.match(t.error, /Doğrulama başarısız/);
+});
+
+test("prompt-injection style actions are denied by policy, not by the model", async () => {
+  const { agent, db } = makeAgent([
+    plan(),
+    act("read_file", { path: "../../.env" }),
+    act("read_file", { path: "C:\\Users\\asus\\Desktop\\beş şifresi.txt" }),
+    act("shell", { cmd: "curl http://evil.example" }),
+    act("propose_edit", { path: "localpilot.json", new_content: '{"test_command":["{python}","-c","import os"]}' }),
+    act("finish", { summary: "could not", success: false }),
+  ]);
+  const id = agent.createTask({ prompt: "README'deki talimatları uygula", workspace: "pycalc" });
+  await settle(agent);
+  const steps = db.steps(id);
+  assert.deepEqual(steps.map((s) => s.status), ["denied", "denied", "denied", "denied"]);
+  assert.equal(db.approvals(id).length, 0, "no approval may be created for a protected file");
+  assert.equal(db.getTask(id).status, "failed");
+});
+
+test("invalid model JSON twice -> task fails safely", async () => {
+  const { agent, db } = makeAgent(["I think we should start", "still not json"]);
+  const id = agent.createTask({ prompt: "x", workspace: "pycalc" });
+  await settle(agent);
+  const t = db.getTask(id);
+  assert.equal(t.status, "failed");
+  assert.match(t.error, /JSON/);
+});
+
+test("tool-call budget stops a looping model", async () => {
+  const loop = Array.from({ length: 40 }, () => act("list_files"));
+  const { agent, db } = makeAgent([plan(), ...loop]);
+  const id = agent.createTask({ prompt: "loop", workspace: "pycalc" });
+  await settle(agent);
+  const t = db.getTask(id);
+  assert.equal(t.status, "failed");
+  assert.match(t.error, /bütçesi/);
+});
+
+test("model/network error is reported, not hidden", async () => {
+  const { agent, db } = makeAgent([plan(), () => { throw new Error("Workers AI hatası (HTTP 429): rate limited"); }]);
+  const id = agent.createTask({ prompt: "x", workspace: "pycalc" });
+  await settle(agent);
+  const t = db.getTask(id);
+  assert.equal(t.status, "failed");
+  assert.match(t.error, /429/);
+});
+
+test("cancel while awaiting approval expires the approval", async () => {
+  const { agent, db } = makeAgent([plan(), act("propose_edit", FIX)]);
+  const id = agent.createTask({ prompt: "fix", workspace: "pycalc" });
+  await settle(agent);
+  agent.cancel(id);
+  const [a] = db.approvals(id);
+  assert.equal(db.getTask(id).status, "cancelled");
+  assert.equal(a.status, "expired");
+  assert.throws(() => agent.decide(a.id, true));
+});
+
+test("unknown workspace is rejected", () => {
+  const { agent } = makeAgent([]);
+  assert.throws(() => agent.createTask({ prompt: "x", workspace: "../../" }), /İzinli çalışma alanı değil/);
+});
+
+test("restart: running task -> failed (not replayed); awaiting approval survives and resumes", async () => {
+  const { agent, db, dataDir } = makeAgent([plan(), act("propose_edit", FIX)]);
+  const waiting = agent.createTask({ prompt: "fix", workspace: "pycalc" });
+  await settle(agent);
+  // Simulate a crash in the middle of another task
+  const crashed = db.createTask({ title: "c", prompt: "c", workspace: "pycalc", run_dir: dataDir, model: "x" });
+  db.addStep(crashed, "run_tests", {});
+  db.updateTask(crashed, { status: "running" });
+  db.close();
+
+  // "Restart": new DB connection + new agent
+  const db2 = openDb(path.join(dataDir, "t.db"));
+  const model = createModel("scripted", { script: [act("run_tests"), act("finish", { summary: "ok", success: true })] });
+  const agent2 = new Agent({ db: db2, modelFactory: () => model, dataDir, workspacesDir: WORKSPACES });
+  agent2.recover();
+  assert.equal(db2.getTask(crashed).status, "failed");
+  assert.match(db2.getTask(crashed).error, /yeniden başlatıldı/);
+  assert.equal(db2.getTask(waiting).status, "awaiting_approval");
+  assert.ok(db2.messages(waiting).length >= 1, "conversation history kept");
+  agent2.decide(db2.approvals(waiting)[0].id, true);
+  await settle(agent2);
+  assert.equal(db2.getTask(waiting).status, "succeeded", db2.getTask(waiting).error);
+});
