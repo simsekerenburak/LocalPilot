@@ -90,6 +90,8 @@ export function openDb(file) {
   if (!db.prepare("PRAGMA table_info(approvals)").all().some((c) => c.name === "comment")) {
     db.exec("ALTER TABLE approvals ADD COLUMN comment TEXT");
   }
+  // Before 11 Dec, human rejections were stored as "denied" (the policy-block status). Relabel them.
+  db.exec("UPDATE steps SET status='rejected' WHERE status='denied' AND tool IN ('propose_edit','write_report') AND error LIKE 'rejected%'");
   return wrap(db);
 }
 
