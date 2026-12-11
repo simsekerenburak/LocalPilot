@@ -4,15 +4,15 @@
 @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap");
 
 :root, [data-theme="dark"] {
-  --bg: #1b1b1d; --panel: #232326; --panel2: #2b2b2f; --line: #36363b; --text: #ececee; --muted: #9a9aa1; --faint: #66666d;
-  --route: #7aa7ff; --clear: #34c3a0; --amber: #f2b632; --stop: #f06a5f;
-  --add: rgba(52,195,160,.14); --del: rgba(240,106,95,.14); --code: #1e1e21; --shadow: 0 1px 0 rgba(255,255,255,.03), 0 8px 24px rgba(0,0,0,.25);
+  --bg: #0f2226; --panel: #152d32; --panel2: #1b373d; --line: #26474e; --text: #e8f1f1; --muted: #93abad; --faint: #5f7b7e;
+  --route: #5fd0c5; --clear: #8bdc6c; --amber: #f2b632; --stop: #f06a5f; --on-accent: #062422;
+  --add: rgba(52,195,160,.14); --del: rgba(240,106,95,.14); --code: #12282c; --shadow: 0 1px 0 rgba(255,255,255,.03), 0 8px 24px rgba(0,0,0,.25);
   color-scheme: dark;
 }
 [data-theme="light"] {
-  --bg: #f4f4f2; --panel: #ffffff; --panel2: #efefec; --line: #dededa; --text: #1d1d1f; --muted: #5f5f66; --faint: #9a9aa0;
-  --route: #2f6fe0; --clear: #12866b; --amber: #b7790a; --stop: #c9443a;
-  --add: rgba(18,134,107,.10); --del: rgba(201,68,58,.10); --code: #f7f7f5; --shadow: 0 1px 2px rgba(20,30,50,.06), 0 6px 18px rgba(20,30,50,.06);
+  --bg: #eef4f3; --panel: #ffffff; --panel2: #e6efee; --line: #d2e0de; --text: #13292c; --muted: #4f6a6d; --faint: #8aa2a4;
+  --route: #0e8279; --clear: #3d8b2a; --amber: #a86d00; --stop: #c9443a; --on-accent: #ffffff;
+  --add: rgba(18,134,107,.10); --del: rgba(201,68,58,.10); --code: #f4f8f8; --shadow: 0 1px 2px rgba(20,30,50,.06), 0 6px 18px rgba(20,30,50,.06);
   color-scheme: light;
 }
 * { box-sizing: border-box; min-width: 0; }
@@ -57,9 +57,9 @@ h3 { font-size: 14px; margin: 14px 0 6px; font-weight: 600; }
 button, select, textarea, input { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; }
 button { cursor: pointer; font-weight: 500; transition: border-color .15s, background .15s; }
 button:hover:not(:disabled) { border-color: var(--route); }
-button.primary { background: var(--route); color: #fff; border-color: transparent; font-weight: 600; }
+button.primary { background: var(--route); color: var(--on-accent); border-color: transparent; font-weight: 600; }
 button.primary:hover { filter: brightness(1.08); }
-button.ok { background: var(--clear); color: #fff; border-color: transparent; font-weight: 600; }
+button.ok { background: var(--clear); color: var(--on-accent); border-color: transparent; font-weight: 600; }
 button.bad { background: transparent; color: var(--stop); border-color: color-mix(in srgb, var(--stop) 55%, transparent); }
 button.ghost { background: transparent; }
 button:disabled { opacity: .5; cursor: not-allowed; }
@@ -227,7 +227,7 @@ nav a .ic { opacity: .75; } nav a.active .ic { opacity: 1; color: var(--route); 
 /* timeline icons */
 .wp.has-ic::after { display: none; }
 .wp .dot { position: absolute; left: 0; top: 3px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 2px solid var(--faint); color: var(--faint); }
-.wp.pass .dot { border-color: var(--clear); color: #fff; background: var(--clear); }
+.wp.pass .dot { border-color: var(--clear); color: var(--on-accent); background: var(--clear); }
 .wp.fail .dot { border-color: var(--stop); color: var(--stop); }
 .wp.blocked .dot { border-color: var(--stop); background: var(--stop); color: #fff; }
 .wp.ok .dot { border-color: var(--clear); color: var(--clear); }
