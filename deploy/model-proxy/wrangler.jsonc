@@ -9,5 +9,8 @@
   "ratelimits": [
     { "name": "LIMITER", "namespace_id": "2611", "simple": { "limit": 40, "period": 60 } }
   ],
+  // Daily call counter: hard cap on model calls per UTC day (cost guard on a paid plan).
+  "kv_namespaces": [{ "binding": "USAGE", "id": "9a40f397f0914163b614e81524c85c37" }],
+  "vars": { "DAILY_CALL_CAP": "400" },
   "observability": { "enabled": true }
 }

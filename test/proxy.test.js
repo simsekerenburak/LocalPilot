@@ -25,3 +25,17 @@ test("proxy model adapter talks to the worker and redacts the key in errors", as
   const bad = createModel("proxy", { url: "https://x", key: "wrong-key-xyz", model: M, fetchImpl });
   await assert.rejects(bad.chat([{ role: "user", content: "hi" }]), (e) => /HTTP 401/.test(e.message) && !e.message.includes("wrong-key-xyz"));
 });
+
+test("proxy worker: daily cap and quota errors become a clear 429", async () => {
+  const store = new Map();
+  const kv = { get: async (k) => store.get(k) ?? null, put: async (k, v) => store.set(k, v) };
+  const e = env({ USAGE: kv, DAILY_CALL_CAP: "2" });
+  const body = { model: M, messages: [{ role: "user", content: "hi" }] };
+  assert.equal((await worker.fetch(req(body), e)).status, 200);
+  assert.equal((await worker.fetch(req(body), e)).status, 200);
+  const third = await worker.fetch(req(body), e);
+  assert.equal(third.status, 429);
+  assert.match((await third.json()).error, /daily demo quota/);
+  const q = await worker.fetch(req(body), env({ AI: { run: async () => { throw new Error("4006: you have used up your daily free allocation"); } } }));
+  assert.equal(q.status, 429);
+});

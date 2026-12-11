@@ -18,7 +18,10 @@ function sameSecret(a, b) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/health") return json(200, { ok: true, models: [...MODELS] });
+    if (url.pathname === "/health") {
+      const used = env.USAGE ? Number((await env.USAGE.get(`calls:${new Date().toISOString().slice(0, 10)}`)) || 0) : null;
+      return json(200, { ok: true, models: [...MODELS], calls_today: used, daily_cap: Number(env.DAILY_CALL_CAP || 400) });
+    }
     if (url.pathname !== "/run" || request.method !== "POST") return json(404, { error: "not found" });
     if (!env.DEMO_KEY) return json(500, { error: "DEMO_KEY secret is not set" });
     const auth = request.headers.get("Authorization") || "";
@@ -26,6 +29,14 @@ export default {
     if (env.LIMITER) {
       const { success } = await env.LIMITER.limit({ key: "demo" });
       if (!success) return json(429, { error: "rate limited: too many model calls per minute, try again shortly" });
+    }
+    // Daily cap (KV counter, approximate under concurrency, which is fine for a cost guard).
+    const day = new Date().toISOString().slice(0, 10);
+    const cap = Number(env.DAILY_CALL_CAP || 400);
+    let used = 0;
+    if (env.USAGE) {
+      used = Number((await env.USAGE.get(`calls:${day}`)) || 0);
+      if (used >= cap) return json(429, { error: `daily demo quota reached (${cap} model calls); it resets at 00:00 UTC`, code: "daily_cap" });
     }
     const text = await request.text();
     if (text.length > MAX_BODY) return json(413, { error: "request too large" });
@@ -40,10 +51,13 @@ export default {
         max_tokens: Math.min(Number(body.max_tokens) || 1024, 2048),
         temperature: Math.max(0, Math.min(Number(body.temperature ?? 0.2), 1)),
       });
+      if (env.USAGE) await env.USAGE.put(`calls:${day}`, String(used + 1), { expirationTtl: 3 * 86400 });
       const content = r?.response ?? r?.choices?.[0]?.message?.content ?? "";
       return json(200, { content: typeof content === "string" ? content : JSON.stringify(content), usage: r?.usage ?? null });
     } catch (e) {
-      return json(502, { error: `Workers AI error: ${String(e?.message || e).slice(0, 300)}` });
+      const m = String(e?.message || e);
+      if (/4006|daily free allocation/i.test(m)) return json(429, { error: "the model's daily free quota is used up; it resets at 00:00 UTC", code: "daily_cap" });
+      return json(502, { error: `Workers AI error: ${m.slice(0, 300)}` });
     }
   },
 };
