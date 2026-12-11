@@ -134,7 +134,7 @@ export class Agent extends EventEmitter {
       }
     } else {
       this.db.decideApproval(a.id, "rejected");
-      obs = { approval_id: a.id, decision: "rejected", applied: false, note: "The human rejected this change. Do not propose it again." };
+      obs = { approval_id: a.id, decision: "rejected", applied: false, note: "The human rejected this change. Do not repeat the identical change; propose a corrected version or a different approach." };
     }
     if (a.step_id) this.db.finishStep(a.step_id, obs.applied ? "ok" : "denied", obs, obs.applied ? null : (obs.error || "rejected"), null);
     this.emitEvent(t.id, "approval_decided", { approval_id: a.id, ...obs });
@@ -255,6 +255,7 @@ export class Agent extends EventEmitter {
       // ---- execute ----
       this.setStatus(id, "running");
       let toolErrors = 0;
+      let nudges = (convo.filter((m) => m.role === "user" && m.content.startsWith("OBSERVATION: not finished.")).length);
       for (;;) {
         const action = await askJson(convo, (o) => {
           if (typeof o.tool !== "string") throw new Error("missing tool field");
@@ -263,6 +264,16 @@ export class Agent extends EventEmitter {
         if (action.thought) this.say(id, "agent", String(action.thought).slice(0, 400));
 
         if (action.tool === "finish") {
+          // Verification-driven retry: if the latest test run still fails and budget remains,
+          // send the model back (at most twice) instead of accepting an early finish.
+          const nudge = this.retryNudge(id, cfg, nudges);
+          if (nudge) {
+            nudges++;
+            this.say(id, "system", msg(t.lang, "keepGoing", nudge.failed, nudge.total));
+            convo.push({ role: "user", content: `OBSERVATION: not finished. The latest run_tests still fails (${nudge.failed} of ${nudge.total} failing) and you have ${nudge.left} model calls left. Read the failing test output, fix the remaining failures with propose_edit, then run_tests again. Only call finish with success=false if it is truly impossible.` });
+            this.db.updateTask(id, { convo_json: JSON.stringify(convo) });
+            continue;
+          }
           return this.finish(id, convo, args, cfg);
         }
 
@@ -315,6 +326,18 @@ export class Agent extends EventEmitter {
       if (e instanceof Abort) return; // cancel() already set the status
       throw e;
     }
+  }
+
+  retryNudge(id, cfg, nudges) {
+    if (!cfg.test_command || nudges >= 2) return null;
+    const t = this.db.getTask(id);
+    const left = LIMITS.maxModelCalls - t.model_calls;
+    if (left < 6) return null;
+    const runs = this.db.steps(id).filter((s) => s.tool === "run_tests" && s.status === "ok");
+    if (!runs.length) return null;
+    const last = JSON.parse(runs[runs.length - 1].result_json);
+    if (last.passed || last.timed_out) return null;
+    return { failed: last.tests_failed ?? "?", total: last.tests_total ?? "?", left };
   }
 
   // ---- verify + report ----

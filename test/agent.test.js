@@ -252,3 +252,16 @@ test("reject then corrected proposal approved and tests pass -> succeeded", asyn
   await settle(agent);
   assert.equal(db.getTask(id).status, "succeeded", db.getTask(id).error);
 });
+
+test("verification-driven retry: early finish with failing tests is sent back once, then succeeds", async () => {
+  const { agent, db } = makeAgent([
+    plan(), act("run_tests"), act("finish", { summary: "too hard", success: false }),
+    act("read_file", { path: "stats.py" }), act("propose_edit", FIX), act("run_tests"), act("finish", { summary: "fixed", success: true }),
+  ]);
+  const id = agent.createTask({ prompt: "fix the bug", workspace: "pycalc" });
+  await settle(agent);
+  agent.decide(db.approvals(id)[0].id, true);
+  await settle(agent);
+  assert.equal(db.getTask(id).status, "succeeded", db.getTask(id).error);
+  assert.ok(db.messages(id).some((m) => m.content.startsWith("↻ Tests still failing")));
+});
