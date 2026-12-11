@@ -220,12 +220,13 @@ export function prepareWrite(root, args = {}, { reportOnly = false } = {}) {
       if (c2 === 1) { find = f2; replace = unescape(replace); count = 1; }
     }
     if (count !== 1) throw new PolicyError("bad_args", `find text must occur exactly once in the file, found ${count} times. Copy it exactly from read_file output.`);
-    // If `find` starts mid-line after indentation and `replace` repeats that indentation,
-    // drop the duplicate so the first line is not indented twice (a frequent model mistake).
+    // If `find` starts after the line's indentation but `replace` starts with its own indentation,
+    // treat that indentation as absolute (like every later line of `replace`), so the first line
+    // is not indented twice. A frequent model mistake, seen with the real model.
     const at = oldContent.indexOf(find);
     const lineStart = oldContent.lastIndexOf("\n", at - 1) + 1;
     const prefix = oldContent.slice(lineStart, at);
-    if (prefix && /^[ \t]+$/.test(prefix) && replace.startsWith(prefix)) replace = replace.slice(prefix.length);
+    if (prefix && /^[ \t]+$/.test(prefix) && /^[ \t]/.test(replace)) find = prefix + find;
     newContent = oldContent.replace(find, () => replace);
   } else {
     const c = reportOnly ? args.content : args.new_content;
