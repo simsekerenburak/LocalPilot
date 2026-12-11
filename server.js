@@ -55,8 +55,7 @@ if (pub) {
 }
 server.listen(PORT, HOST, () => {
   console.log(`LocalPilot http://${HOST === "::1" ? "[::1]" : HOST}:${PORT}  (up to ${concurrency} tasks at once)`);
-  console.log(`Backup model: ${probe.backupName ?? "off"}`);
-console.log(`Model: ${probe.name}${probe.configured ? "" : provider === "proxy" ? "  (WARNING: LP_PROXY_URL / LP_PROXY_KEY missing)" : "  (UYARI: CF_ACCOUNT_ID / CF_API_TOKEN yok — .env dosyasını doldur)"}`);
+  console.log(`Model: ${probe.name}${probe.configured ? "" : provider === "proxy" ? "  (WARNING: LP_PROXY_URL / LP_PROXY_KEY missing)" : "  (UYARI: CF_ACCOUNT_ID / CF_API_TOKEN yok — .env dosyasını doldur)"}`);
 console.log(`Backup model: ${probe.backupName ?? "off"}`);
   console.log(`Çalışma alanları: ${workspacesDir}`);
   if (recovered) console.log(`Yeniden başlatma: ${recovered} yarım görev güvenli duruma alındı.`);
