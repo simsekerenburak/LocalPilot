@@ -1,0 +1,27 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import worker from "../deploy/model-proxy/src/index.js";
+import { createModel } from "../src/model.js";
+
+const env = (over = {}) => ({ DEMO_KEY: "k-123456789", AI: { run: async (m, o) => ({ response: `ok:${m}:${o.max_tokens}` }) }, ...over });
+const req = (body, key = "k-123456789") => new Request("https://x/run", { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: JSON.stringify(body) });
+const M = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+
+test("proxy worker: auth, model allow-list, token cap, rate limit", async () => {
+  assert.equal((await worker.fetch(req({ model: M, messages: [{ role: "user", content: "hi" }] }, "wrong"), env())).status, 401);
+  assert.equal((await worker.fetch(req({ model: "@cf/other/model", messages: [{ role: "user", content: "hi" }] }), env())).status, 400);
+  const ok = await worker.fetch(req({ model: M, messages: [{ role: "user", content: "hi" }], max_tokens: 99999 }), env());
+  assert.deepEqual(await ok.json(), { content: `ok:${M}:2048`, usage: null });
+  const limited = await worker.fetch(req({ model: M, messages: [{ role: "user", content: "hi" }] }), env({ LIMITER: { limit: async () => ({ success: false }) } }));
+  assert.equal(limited.status, 429);
+  assert.equal((await worker.fetch(new Request("https://x/run", { method: "POST", headers: { Authorization: "Bearer k-123456789" }, body: "x".repeat(300000) }), env())).status, 413);
+});
+
+test("proxy model adapter talks to the worker and redacts the key in errors", async () => {
+  const fetchImpl = async (url, opts) => worker.fetch(new Request(url, opts), env());
+  const m = createModel("proxy", { url: "https://x", key: "k-123456789", model: M, fetchImpl });
+  assert.equal(m.configured, true);
+  assert.equal((await m.chat([{ role: "user", content: "hi" }])).content, `ok:${M}:2048`);
+  const bad = createModel("proxy", { url: "https://x", key: "wrong-key-xyz", model: M, fetchImpl });
+  await assert.rejects(bad.chat([{ role: "user", content: "hi" }]), (e) => /HTTP 401/.test(e.message) && !e.message.includes("wrong-key-xyz"));
+});

@@ -83,7 +83,7 @@ export class Agent extends EventEmitter {
   }
 
   // ---------- public API ----------
-  createTask({ prompt, workspace }) {
+  createTask({ prompt, workspace, owner = null }) {
     if (typeof prompt !== "string" || !prompt.trim()) throw new PolicyError("bad_args", "Task text is empty.");
     if (prompt.length > 4000) throw new PolicyError("bad_args", "Task text is too long.");
     const ws = this.listWorkspaces().find((w) => w.id === workspace);
@@ -92,7 +92,7 @@ export class Agent extends EventEmitter {
     const first = prompt.trim().split("\n")[0];
     const title = first.length <= 70 ? first : first.slice(0, 70).replace(/\s+\S*$/, "") + "…";
     const lang = detectLang(prompt);
-    const id = this.db.createTask({ title, prompt: prompt.trim(), workspace, run_dir: "", model: model.name, lang });
+    const id = this.db.createTask({ title, prompt: prompt.trim(), workspace, run_dir: "", model: model.name, lang, owner });
     const runDir = path.join(this.dataDir, "runs", `task-${id}`);
     T.copyWorkspace(path.join(this.workspacesDir, workspace), runDir);
     this.db.updateTask(id, { run_dir: runDir });
@@ -148,6 +148,20 @@ export class Agent extends EventEmitter {
     this.setStatus(t.id, "queued");
     this.enqueue(t.id);
     return obs;
+  }
+
+  // Public demo: forget finished (or abandoned) tasks after a retention period.
+  cleanup(retentionMs) {
+    const before = new Date(Date.now() - retentionMs).toISOString();
+    let n = 0;
+    for (const t of this.db.oldTasks(before)) {
+      if (this.running?.taskId === t.id || this.queue.includes(t.id)) continue;
+      const runs = path.resolve(this.dataDir, "runs");
+      if (t.run_dir && path.resolve(t.run_dir).startsWith(runs + path.sep)) fs.rmSync(t.run_dir, { recursive: true, force: true });
+      this.db.deleteTask(t.id);
+      n++;
+    }
+    return n;
   }
 
   // Called once at startup: put half-finished work into a safe state.

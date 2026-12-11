@@ -1,8 +1,21 @@
+---
+title: LocalPilot
+emoji: 🧭
+colorFrom: blue
+colorTo: gray
+sdk: docker
+app_port: 7860
+pinned: false
+short_description: Local AI agent that asks before it acts (FRONTIER//26 SHIP)
+---
+
 # LocalPilot — Personal AI Task Agent
 
 LocalPilot runs on your own computer. You describe a task in plain language, and it does the work through a small set of tools. Each task runs in a sandboxed copy of an allowed workspace. A file only changes after you approve the exact diff, and the agent reports success only when real tool output shows it.
 
-Built for **FRONTIER//26 — SHIP track**. It grew out of the PC agent of my personal assistant project "BEŞ" (see `legacy/` and `CONTRIBUTIONS.md`).
+Built for **FRONTIER//26 — SHIP track**.
+
+**Live demo:** _(Hugging Face Space link)_ · **Demo video:** _(link)_ It grew out of the PC agent of my personal assistant project "BEŞ" (see `legacy/` and `CONTRIBUTIONS.md`).
 
 ## What it does
 - **Plans → acts → verifies → reports.** The model produces a structured plan (step id, goal, tool, dependencies, risk, success condition). It then calls tools one at a time and finishes with a report built from what actually happened.
@@ -69,6 +82,14 @@ src/server.js ── src/agent.js  (queue · plan → execute → verify → rep
                     └── src/db.js      SQLite: tasks, messages, steps, approvals, events, artifacts
 ```
 Task states: `queued → planning → running ⇄ awaiting_approval → succeeded | failed | cancelled`. One task executes at a time (safe single queue). Several tasks can be open and waiting.
+
+## Public live demo (how it is isolated)
+The hosted demo runs the same code in a Docker container on Hugging Face Spaces with `LP_PUBLIC=1`:
+- Every browser gets an anonymous session cookie and only sees its own tasks. Approvals and cancels are checked against the owner.
+- Limits: one active task per visitor, 6 tasks per hour per visitor, a small global queue. Tasks and their sandbox copies are deleted after 2 hours.
+- State-changing requests must come from the same origin.
+- **No Cloudflare token in the container.** Model calls go through `deploy/model-proxy`, a tiny Worker that uses the Workers AI binding and only accepts a demo key. It also enforces a model allow-list, a token cap and a rate limit. The worst case for a leaked demo key is rate-limited model calls, and the key can be rotated.
+- The container holds only synthetic demo workspaces. Code the agent writes runs only inside the container, with a scrubbed environment and a timeout.
 
 ## Known limitations
 - A single execution queue, and one workspace per task.

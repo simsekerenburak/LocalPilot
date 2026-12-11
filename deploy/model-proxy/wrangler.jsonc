@@ -1,0 +1,13 @@
+// LocalPilot model proxy: lets a public LocalPilot demo use Workers AI without holding a Cloudflare API token.
+// Deploy:  npx wrangler deploy        then  npx wrangler secret put DEMO_KEY
+{
+  "name": "localpilot-ai",
+  "main": "src/index.js",
+  "compatibility_date": "2026-09-15",
+  "ai": { "binding": "AI" },
+  // At most 40 model calls per minute for the demo key (Workers rate-limiting binding).
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "2611", "simple": { "limit": 40, "period": 60 } }
+  ],
+  "observability": { "enabled": true }
+}

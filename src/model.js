@@ -6,6 +6,7 @@ export const DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
 export function createModel(kind = process.env.LP_MODEL_PROVIDER || "workersai", opts = {}) {
   if (kind === "workersai") return workersAI(opts);
+  if (kind === "proxy") return proxy(opts);
   if (kind === "scripted") return scripted(opts.script || []);
   throw new Error(`Bilinmeyen model sağlayıcısı: ${kind}`);
 }
@@ -22,7 +23,7 @@ function workersAI({ accountId = process.env.CF_ACCOUNT_ID, token = process.env.
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ messages, max_tokens: 2048, temperature: 0.2 }),
-        signal,
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(90_000)]) : AbortSignal.timeout(90_000),
       });
       const text = await res.text();
       let body;
@@ -35,6 +36,28 @@ function workersAI({ accountId = process.env.CF_ACCOUNT_ID, token = process.env.
       let content = r.response ?? r.choices?.[0]?.message?.content ?? r.output_text ?? outputText(r.output) ?? "";
       if (typeof content !== "string") content = JSON.stringify(content);
       return { content: stripThinking(content), usage: r.usage ?? null };
+    },
+  };
+}
+
+// Public demo: calls the localpilot-ai Worker (deploy/model-proxy), which holds no token here.
+function proxy({ url = process.env.LP_PROXY_URL, key = process.env.LP_PROXY_KEY, model = process.env.LP_MODEL || DEFAULT_MODEL, fetchImpl = fetch } = {}) {
+  return {
+    name: `workersai:${model}`,
+    isReal: true,
+    configured: Boolean(url && key),
+    async chat(messages, { signal } = {}) {
+      if (!url || !key) throw new Error("Model proxy not configured: LP_PROXY_URL and LP_PROXY_KEY are required.");
+      const timeout = AbortSignal.timeout(90_000);
+      const res = await fetchImpl(url.replace(/\/$/, "") + "/run", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ model, messages, max_tokens: 2048, temperature: 0.2 }),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(`Model proxy error (HTTP ${res.status}): ${redact(body?.error ?? "", key)}`);
+      return { content: stripThinking(String(body?.content ?? "")), usage: body?.usage ?? null };
     },
   };
 }

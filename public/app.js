@@ -69,6 +69,7 @@ async function refreshHealth() {
 }
 function modelBanner() {
   if (!health) return "";
+  if (health.public) return `<div class="banner public">${S.bannerPublic(health.public)}</div>` + (health.model_configured ? "" : `<div class="banner">${S.bannerNoProxy}</div>`);
   if (!health.real_model) return `<div class="banner test">${S.bannerTest}</div>`;
   if (!health.model_configured) return `<div class="banner">${S.bannerNoKey}</div>`;
   return "";

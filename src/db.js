@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   status TEXT NOT NULL,            -- queued|planning|running|awaiting_approval|succeeded|failed|cancelled
   model TEXT NOT NULL,
   lang TEXT NOT NULL DEFAULT 'en',
+  owner TEXT,                      -- browser session in public demo mode; NULL locally
   plan_json TEXT,
   convo_json TEXT,                 -- model conversation, so a task can resume after approval
   report TEXT,
@@ -90,6 +91,9 @@ export function openDb(file) {
   if (!db.prepare("PRAGMA table_info(approvals)").all().some((c) => c.name === "comment")) {
     db.exec("ALTER TABLE approvals ADD COLUMN comment TEXT");
   }
+  if (!db.prepare("PRAGMA table_info(tasks)").all().some((c) => c.name === "owner")) {
+    db.exec("ALTER TABLE tasks ADD COLUMN owner TEXT");
+  }
   // Before 11 Dec, human rejections were stored as "denied" (the policy-block status). Relabel them.
   db.exec("UPDATE steps SET status='rejected' WHERE status='denied' AND tool IN ('propose_edit','write_report') AND error LIKE 'rejected%'");
   return wrap(db);
@@ -104,16 +108,25 @@ function wrap(db) {
     one, all, run,
     close: () => db.close(),
 
-    createTask({ title, prompt, workspace, run_dir, model, lang = "en" }) {
+    createTask({ title, prompt, workspace, run_dir, model, lang = "en", owner = null }) {
       const t = now();
       const r = run(
-        "INSERT INTO tasks (title,prompt,workspace,run_dir,status,model,lang,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
-        title, prompt, workspace, run_dir, "queued", model, lang, t, t);
+        "INSERT INTO tasks (title,prompt,workspace,run_dir,status,model,lang,owner,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        title, prompt, workspace, run_dir, "queued", model, lang, owner, t, t);
       return Number(r.lastInsertRowid);
     },
     getTask: (id) => one("SELECT * FROM tasks WHERE id=?", id),
-    listTasks: (limit = 100) => all(
-      "SELECT id,title,workspace,status,model,lang,model_calls,tool_calls,created_at,updated_at,finished_at FROM tasks ORDER BY id DESC LIMIT ?", limit),
+    // owner = null means "everything" (local mode); a string limits results to that browser session.
+    listTasks: (limit = 100, owner = null) => all(
+      "SELECT id,title,workspace,status,model,lang,model_calls,tool_calls,created_at,updated_at,finished_at FROM tasks WHERE (? IS NULL OR owner = ?) ORDER BY id DESC LIMIT ?", owner, owner, limit),
+    countTasks: (owner, sinceIso, statuses = null) => one(
+      `SELECT COUNT(*) AS n FROM tasks WHERE owner = ? AND created_at >= ?${statuses ? ` AND status IN (${statuses.map(() => "?").join(",")})` : ""}`,
+      owner, sinceIso, ...(statuses || [])).n,
+    deleteTask(id) {
+      for (const t of ["messages", "steps", "approvals", "events", "artifacts"]) run(`DELETE FROM ${t} WHERE task_id=?`, id);
+      run("DELETE FROM tasks WHERE id=?", id);
+    },
+    oldTasks: (beforeIso) => all("SELECT id, run_dir FROM tasks WHERE updated_at < ? AND status IN ('succeeded','failed','cancelled','awaiting_approval')", beforeIso),
     updateTask(id, fields) {
       const keys = Object.keys(fields);
       if (!keys.length) return;
@@ -139,8 +152,8 @@ function wrap(db) {
     },
     getApproval: (id) => one("SELECT * FROM approvals WHERE id=?", id),
     approvals: (task_id) => all("SELECT * FROM approvals WHERE task_id=? ORDER BY id", task_id),
-    pendingApprovals: () => all(
-      "SELECT a.*, t.title AS task_title FROM approvals a JOIN tasks t ON t.id=a.task_id WHERE a.status='pending' ORDER BY a.id"),
+    pendingApprovals: (owner = null) => all(
+      "SELECT a.*, t.title AS task_title FROM approvals a JOIN tasks t ON t.id=a.task_id WHERE a.status='pending' AND (? IS NULL OR t.owner = ?) ORDER BY a.id", owner, owner),
     decideApproval: (id, status, comment = null) => run("UPDATE approvals SET status=?, comment=?, decided_at=? WHERE id=?", status, comment, now(), id),
     addEvent(task_id, type, data) {
       const r = run("INSERT INTO events (task_id,type,data_json,created_at) VALUES (?,?,?,?)", task_id ?? null, type, JSON.stringify(data ?? {}), now());
@@ -150,12 +163,12 @@ function wrap(db) {
     addArtifact: (task_id, kind, name, content) =>
       Number(run("INSERT INTO artifacts (task_id,kind,name,content,created_at) VALUES (?,?,?,?,?)", task_id, kind, name, content, now()).lastInsertRowid),
     artifacts: (task_id) => all("SELECT id,task_id,kind,name,length(content) AS size,created_at FROM artifacts WHERE task_id=? ORDER BY id", task_id),
-    allArtifacts: (limit = 200) => all(
-      "SELECT a.id,a.task_id,a.kind,a.name,length(a.content) AS size,a.created_at,t.title AS task_title FROM artifacts a JOIN tasks t ON t.id=a.task_id ORDER BY a.id DESC LIMIT ?", limit),
+    allArtifacts: (limit = 200, owner = null) => all(
+      "SELECT a.id,a.task_id,a.kind,a.name,length(a.content) AS size,a.created_at,t.title AS task_title FROM artifacts a JOIN tasks t ON t.id=a.task_id WHERE (? IS NULL OR t.owner = ?) ORDER BY a.id DESC LIMIT ?", owner, owner, limit),
     getArtifact: (id) => one("SELECT * FROM artifacts WHERE id=?", id),
-    stats: () => ({
-      ...Object.fromEntries(all("SELECT status, COUNT(*) AS n FROM tasks GROUP BY status").map((r) => [r.status, r.n])),
-      blocked: one("SELECT COUNT(*) AS n FROM steps WHERE status='denied'").n,
+    stats: (owner = null) => ({
+      ...Object.fromEntries(all("SELECT status, COUNT(*) AS n FROM tasks WHERE (? IS NULL OR owner = ?) GROUP BY status", owner, owner).map((r) => [r.status, r.n])),
+      blocked: one("SELECT COUNT(*) AS n FROM steps s JOIN tasks t ON t.id=s.task_id WHERE s.status='denied' AND (? IS NULL OR t.owner = ?)", owner, owner).n,
     }),
   };
 }
