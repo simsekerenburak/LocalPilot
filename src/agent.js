@@ -332,7 +332,13 @@ export class Agent extends EventEmitter {
       checks.push({ check: msg(t.lang, "checkTests"),
         ok: !!lastTest?.passed, detail: lastTest ? msg(t.lang, "checkTestsExit", lastTest.exit_code) : msg(t.lang, "checkTestsNone") });
     }
-    if (approvals.some((a) => a.status === "rejected")) checks.push({ check: msg(t.lang, "checkRejected"), ok: false, detail: msg(t.lang, "checkRejectedDetail") });
+    // A rejected proposal only fails the task if nothing was approved after it
+    // (the agent may correct itself after a rejection).
+    const decided = approvals.filter((a) => a.status === "approved" || a.status === "rejected");
+    if (decided.some((a) => a.status === "rejected")) {
+      const lastIsReject = decided[decided.length - 1].status === "rejected";
+      checks.push({ check: msg(t.lang, "checkRejected"), ok: !lastIsReject, info: !lastIsReject, detail: msg(t.lang, lastIsReject ? "checkRejectedDetail" : "checkRejectedRecovered") });
+    }
     const blockedN = steps.filter((s) => s.status === "denied").length;
     if (blockedN) checks.push({ check: msg(t.lang, "checkBlocked"), ok: true, info: true, detail: msg(t.lang, "checkBlockedDetail", blockedN) });
     const claimed = args.success === true;

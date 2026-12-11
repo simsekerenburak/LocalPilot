@@ -237,3 +237,18 @@ test("multi-file task: three approvals in a row, then tests pass -> succeeded", 
   assert.equal(tests[1].passed, true);
   assert.equal(tests[1].tests_total, 11);
 });
+
+test("reject then corrected proposal approved and tests pass -> succeeded", async () => {
+  const { agent, db } = makeAgent([
+    plan(), act("read_file", { path: "stats.py" }),
+    act("propose_edit", { ...FIX, replace: "ordered[mid] + ordered[mid - 1] + 0" }),
+    act("propose_edit", FIX), act("run_tests"), act("finish", { summary: "fixed after review", success: true }),
+  ]);
+  const id = agent.createTask({ prompt: "fix the bug", workspace: "pycalc" });
+  await settle(agent);
+  agent.decide(db.approvals(id)[0].id, false);
+  await settle(agent);
+  agent.decide(db.approvals(id)[1].id, true);
+  await settle(agent);
+  assert.equal(db.getTask(id).status, "succeeded", db.getTask(id).error);
+});

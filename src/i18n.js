@@ -35,6 +35,7 @@ const M = {
   checkTestsNone: { tr: "değişiklikten sonra test çalıştırılmadı", en: "no test run after the change" },
   checkRejected: { tr: "Kullanıcı en az bir öneriyi reddetti", en: "The user rejected at least one proposal" },
   checkRejectedDetail: { tr: "reddedilen değişiklik uygulanmadı", en: "the rejected change was not applied" },
+  checkRejectedRecovered: { tr: "ajan reddedilen öneriden sonra düzeltilmiş bir değişiklik önerdi ve bu onaylandı", en: "the agent proposed a corrected change after the rejection, and it was approved" },
   checkBlocked: { tr: "Engellenen işlem denemesi", en: "Blocked action attempts" },
   checkBlockedDetail: { tr: (n) => `${n} işlem politika tarafından engellendi`, en: (n) => `${n} action(s) blocked by policy` },
   agentGaveUp: { tr: "Ajan görevi başarıyla tamamlayamadığını bildirdi.", en: "The agent reported that it could not complete the task." },
