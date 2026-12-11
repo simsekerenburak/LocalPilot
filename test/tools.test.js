@@ -71,7 +71,7 @@ test("run_tests caps output and does not leak API tokens to the child", async ()
 
 test("prepareWrite requires an exact single match and builds a diff", () => {
   const d = copy("pycalc");
-  assert.throws(() => T.prepareWrite(d, { path: "stats.py", find: "values", replace: "x" }), /tam 1 kez/);
+  assert.throws(() => T.prepareWrite(d, { path: "stats.py", find: "values", replace: "x" }), /exactly once/);
   const w = T.prepareWrite(d, { path: "stats.py", find: "ordered[mid] + ordered[mid + 1]", replace: "ordered[mid - 1] + ordered[mid]", reason: "fix" });
   assert.match(w.diff, /-    return \(ordered\[mid\] \+ ordered\[mid \+ 1\]\) \/ 2/);
   // Nothing written yet

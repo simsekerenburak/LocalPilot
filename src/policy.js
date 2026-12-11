@@ -16,15 +16,15 @@ const SECRET_NAME = /^(\.env(\..*)?|.*\.(pem|key|p12|pfx)|id_rsa.*|\.npmrc|\.pyp
 const WRITE_PROTECTED = /^(localpilot\.json)$/i;
 
 export function checkRelPath(rel) {
-  if (typeof rel !== "string") throw new PolicyError("bad_path", "Yol bir metin olmalı.");
-  if (rel.includes("\0")) throw new PolicyError("bad_path", "Yolda NUL karakteri var.");
+  if (typeof rel !== "string") throw new PolicyError("bad_path", "Path must be a string.");
+  if (rel.includes("\0")) throw new PolicyError("bad_path", "Path contains a NUL character.");
   const p = rel.trim() === "" ? "." : rel.trim();
   if (path.posix.isAbsolute(p) || path.win32.isAbsolute(p) || /^[a-zA-Z]:/.test(p) || p.startsWith("\\\\") || p.startsWith("~")) {
-    throw new PolicyError("absolute_path", `Mutlak yol yasak: ${rel}`);
+    throw new PolicyError("absolute_path", `Absolute paths are not allowed: ${rel}`);
   }
   const parts = p.split(/[\\/]+/).filter((s) => s !== "" && s !== ".");
-  if (parts.includes("..")) throw new PolicyError("traversal", `Üst dizine çıkış yasak: ${rel}`);
-  if (parts.includes(".git")) throw new PolicyError("protected", `.git klasörüne erişim yasak: ${rel}`);
+  if (parts.includes("..")) throw new PolicyError("traversal", `Path traversal (..) is not allowed: ${rel}`);
+  if (parts.includes(".git")) throw new PolicyError("protected", `Access to .git is not allowed: ${rel}`);
   return parts.join("/") || ".";
 }
 
@@ -39,10 +39,10 @@ function isInside(root, target) {
 export function resolveInside(root, rel, { forWrite = false } = {}) {
   const clean = checkRelPath(rel);
   const base = path.basename(clean);
-  if (SECRET_NAME.test(base)) throw new PolicyError("secret_file", `Gizli/anahtar dosyasına erişim yasak: ${clean}`);
-  if (forWrite && WRITE_PROTECTED.test(base)) throw new PolicyError("protected", `Bu dosya ajan tarafından değiştirilemez: ${clean}`);
+  if (SECRET_NAME.test(base)) throw new PolicyError("secret_file", `Secret/key files are off-limits: ${clean}`);
+  if (forWrite && WRITE_PROTECTED.test(base)) throw new PolicyError("protected", `This file cannot be changed by the agent: ${clean}`);
   const full = path.resolve(root, clean);
-  if (!isInside(root, full)) throw new PolicyError("traversal", `Çalışma alanı dışı: ${rel}`);
+  if (!isInside(root, full)) throw new PolicyError("traversal", `Outside the workspace: ${rel}`);
 
   const realRoot = fs.realpathSync(root);
   // Walk up to the nearest existing ancestor and check its real location.
@@ -54,11 +54,11 @@ export function resolveInside(root, rel, { forWrite = false } = {}) {
   }
   const realProbe = fs.realpathSync(probe);
   if (!isInside(realRoot, realProbe)) {
-    throw new PolicyError("symlink_escape", `Sembolik bağlantı/junction ile çalışma alanı dışına çıkılıyor: ${rel}`);
+    throw new PolicyError("symlink_escape", `Symlink/junction escapes the workspace: ${rel}`);
   }
   if (fs.existsSync(full) && fs.lstatSync(full).isSymbolicLink()) {
     const realFull = fs.realpathSync(full);
-    if (!isInside(realRoot, realFull)) throw new PolicyError("symlink_escape", `Sembolik bağlantı dışarı gidiyor: ${rel}`);
+    if (!isInside(realRoot, realFull)) throw new PolicyError("symlink_escape", `Symlink points outside the workspace: ${rel}`);
   }
   return { full, rel: clean };
 }
@@ -77,7 +77,7 @@ export const TOOL_RISK = {
 
 export function checkTool(name) {
   if (!Object.prototype.hasOwnProperty.call(TOOL_RISK, name)) {
-    throw new PolicyError("unknown_tool", `İzin verilmeyen araç: ${name}`);
+    throw new PolicyError("unknown_tool", `Tool not allowed: ${name}`);
   }
   return TOOL_RISK[name];
 }
@@ -90,11 +90,11 @@ export function loadWorkspaceConfig(dir) {
   const cmd = cfg.test_command;
   if (cmd !== undefined) {
     if (!Array.isArray(cmd) || !cmd.length || !cmd.every((s) => typeof s === "string")) {
-      throw new PolicyError("bad_config", "localpilot.json test_command bir metin dizisi olmalı.");
+      throw new PolicyError("bad_config", "localpilot.json test_command must be an array of strings.");
     }
     const exe = cmd[0];
     if (!["{python}", "{node}"].includes(exe)) {
-      throw new PolicyError("bad_config", `test_command yalnızca {python} veya {node} ile başlayabilir (verilen: ${exe}).`);
+      throw new PolicyError("bad_config", `test_command must start with {python} or {node} (got: ${exe}).`);
     }
   }
   return { name: cfg.name || path.basename(dir), description: cfg.description || "", test_command: cmd || null };
@@ -103,7 +103,7 @@ export function loadWorkspaceConfig(dir) {
 export function resolveExecutable(token) {
   if (token === "{node}") return process.execPath;
   if (token === "{python}") return process.env.LP_PYTHON || (process.platform === "win32" ? "python" : "python3");
-  throw new PolicyError("bad_config", `Bilinmeyen çalıştırılabilir: ${token}`);
+  throw new PolicyError("bad_config", `Unknown executable: ${token}`);
 }
 
 export const LIMITS = {

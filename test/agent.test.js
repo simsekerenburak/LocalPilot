@@ -75,7 +75,7 @@ test("rejected approval: file unchanged and task is not reported as success", as
   assert.equal(t.status, "failed");
   assert.match(fs.readFileSync(path.join(t.run_dir, "stats.py"), "utf8"), /ordered\[mid \+ 1\]/);
   assert.equal(db.getApproval(a.id).status, "rejected");
-  assert.throws(() => agent.decide(a.id, true), /zaten karara/);
+  assert.throws(() => agent.decide(a.id, true), /already decided/);
 });
 
 test("verification: claiming success without re-running tests after the edit fails", async () => {
@@ -88,7 +88,7 @@ test("verification: claiming success without re-running tests after the edit fai
   await settle(agent);
   const t = db.getTask(id);
   assert.equal(t.status, "failed");
-  assert.match(t.error, /Doğrulama başarısız/);
+  assert.match(t.error, /Verification failed/);
 });
 
 test("prompt-injection style actions are denied by policy, not by the model", async () => {
@@ -124,7 +124,7 @@ test("tool-call budget stops a looping model", async () => {
   await settle(agent);
   const t = db.getTask(id);
   assert.equal(t.status, "failed");
-  assert.match(t.error, /bütçesi/);
+  assert.match(t.error, /budget/);
 });
 
 test("model/network error is reported, not hidden", async () => {
@@ -149,7 +149,7 @@ test("cancel while awaiting approval expires the approval", async () => {
 
 test("unknown workspace is rejected", () => {
   const { agent } = makeAgent([]);
-  assert.throws(() => agent.createTask({ prompt: "x", workspace: "../../" }), /İzinli çalışma alanı değil/);
+  assert.throws(() => agent.createTask({ prompt: "x", workspace: "../../" }), /Not an allowed workspace/);
 });
 
 test("restart: running task -> failed (not replayed); awaiting approval survives and resumes", async () => {
@@ -168,7 +168,7 @@ test("restart: running task -> failed (not replayed); awaiting approval survives
   const agent2 = new Agent({ db: db2, modelFactory: () => model, dataDir, workspacesDir: WORKSPACES });
   agent2.recover();
   assert.equal(db2.getTask(crashed).status, "failed");
-  assert.match(db2.getTask(crashed).error, /yeniden başlatıldı/);
+  assert.match(db2.getTask(crashed).error, /restarted/);
   assert.equal(db2.getTask(waiting).status, "awaiting_approval");
   assert.ok(db2.messages(waiting).length >= 1, "conversation history kept");
   agent2.decide(db2.approvals(waiting)[0].id, true);
@@ -187,7 +187,23 @@ test("read-before-edit: proposing a change to an unread file is refused, reading
   await settle(agent);
   const steps = db.steps(id);
   assert.equal(steps[0].status, "error");
-  assert.match(steps[0].error, /Önce read_file/);
+  assert.match(steps[0].error, /read_file first/);
   assert.equal(db.getTask(id).status, "awaiting_approval");
   assert.equal(db.approvals(id).length, 1);
+});
+
+test("language: English task -> English chat/report; blocked actions are shown in the chat", async () => {
+  const { agent, db } = makeAgent([
+    plan(), act("read_file", { path: "../../.env" }), act("read_file", { path: "stats.py" }), act("propose_edit", FIX),
+  ]);
+  const id = agent.createTask({ prompt: "Find why the test fails and fix it", workspace: "pycalc" });
+  await settle(agent);
+  const t = db.getTask(id);
+  assert.equal(t.lang, "en");
+  const sys = db.messages(id).map((m) => m.content);
+  assert.ok(sys.some((c) => c.startsWith("⛔ Blocked — read_file")), "blocked attempt visible in chat");
+  assert.ok(sys.some((c) => c.startsWith("Approval needed")));
+  const { detectLang } = await import("../src/i18n.js");
+  assert.equal(detectLang("Bu projeyi incele"), "tr");
+  assert.equal(detectLang("Summarise the CSV"), "en");
 });

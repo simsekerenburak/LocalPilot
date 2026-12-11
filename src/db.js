@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   run_dir TEXT NOT NULL,
   status TEXT NOT NULL,            -- queued|planning|running|awaiting_approval|succeeded|failed|cancelled
   model TEXT NOT NULL,
+  lang TEXT NOT NULL DEFAULT 'en',
   plan_json TEXT,
   convo_json TEXT,                 -- model conversation, so a task can resume after approval
   report TEXT,
@@ -81,6 +82,10 @@ export function openDb(file) {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   db.exec(SCHEMA);
+  // Migration for databases created before the lang column existed.
+  if (!db.prepare("PRAGMA table_info(tasks)").all().some((c) => c.name === "lang")) {
+    db.exec("ALTER TABLE tasks ADD COLUMN lang TEXT NOT NULL DEFAULT 'tr'");
+  }
   return wrap(db);
 }
 
@@ -93,16 +98,16 @@ function wrap(db) {
     one, all, run,
     close: () => db.close(),
 
-    createTask({ title, prompt, workspace, run_dir, model }) {
+    createTask({ title, prompt, workspace, run_dir, model, lang = "en" }) {
       const t = now();
       const r = run(
-        "INSERT INTO tasks (title,prompt,workspace,run_dir,status,model,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)",
-        title, prompt, workspace, run_dir, "queued", model, t, t);
+        "INSERT INTO tasks (title,prompt,workspace,run_dir,status,model,lang,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+        title, prompt, workspace, run_dir, "queued", model, lang, t, t);
       return Number(r.lastInsertRowid);
     },
     getTask: (id) => one("SELECT * FROM tasks WHERE id=?", id),
     listTasks: (limit = 100) => all(
-      "SELECT id,title,workspace,status,model,model_calls,tool_calls,created_at,updated_at,finished_at FROM tasks ORDER BY id DESC LIMIT ?", limit),
+      "SELECT id,title,workspace,status,model,lang,model_calls,tool_calls,created_at,updated_at,finished_at FROM tasks ORDER BY id DESC LIMIT ?", limit),
     updateTask(id, fields) {
       const keys = Object.keys(fields);
       if (!keys.length) return;
@@ -142,5 +147,9 @@ function wrap(db) {
     allArtifacts: (limit = 200) => all(
       "SELECT a.id,a.task_id,a.kind,a.name,length(a.content) AS size,a.created_at,t.title AS task_title FROM artifacts a JOIN tasks t ON t.id=a.task_id ORDER BY a.id DESC LIMIT ?", limit),
     getArtifact: (id) => one("SELECT * FROM artifacts WHERE id=?", id),
+    stats: () => ({
+      ...Object.fromEntries(all("SELECT status, COUNT(*) AS n FROM tasks GROUP BY status").map((r) => [r.status, r.n])),
+      blocked: one("SELECT COUNT(*) AS n FROM steps WHERE status='denied'").n,
+    }),
   };
 }

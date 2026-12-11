@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr" data-theme="dark">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,18 +8,18 @@
 </head>
 <body>
 <aside class="sidebar">
-  <div class="brand"><span class="logo">◆</span> LocalPilot<small>yerel görev ajanı</small></div>
+  <div class="brand"><span class="logo">◆</span> LocalPilot<small id="tagline"></small></div>
   <nav>
-    <a href="#/dashboard" data-nav="dashboard">Panel</a>
-    <a href="#/tasks" data-nav="tasks">Görevler</a>
-    <a href="#/approvals" data-nav="approvals">Onaylar <span id="approvalBadge" class="badge" hidden>0</span></a>
-    <a href="#/history" data-nav="history">Geçmiş ve çıktılar</a>
-    <a href="#/settings" data-nav="settings">Ayarlar</a>
+    <a href="#/dashboard" data-nav="dashboard"></a>
+    <a href="#/tasks" data-nav="tasks"></a>
+    <a href="#/approvals" data-nav="approvals"><span id="navApprovalsLabel"></span> <span id="approvalBadge" class="badge" hidden>0</span></a>
+    <a href="#/history" data-nav="history"></a>
+    <a href="#/settings" data-nav="settings"></a>
   </nav>
   <div class="sidefoot">
     <div id="modelChip" class="chip">model: …</div>
-    <div id="liveChip" class="chip">canlı bağlantı: …</div>
-    <button id="themeBtn" class="ghost">☀︎ / ☾ tema</button>
+    <div id="liveChip" class="chip">…</div>
+    <div class="row"><button id="themeBtn" class="ghost" style="flex:1"></button><button id="langBtn" class="ghost" style="flex:1"></button></div>
   </div>
 </aside>
 <main id="app"></main>

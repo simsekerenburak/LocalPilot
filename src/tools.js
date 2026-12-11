@@ -12,19 +12,19 @@ const SKIP_DIRS = new Set([".git", "__pycache__", "node_modules", ".venv", "venv
 export const sha256 = (s) => crypto.createHash("sha256").update(s, "utf8").digest("hex");
 
 export const TOOL_SPECS = [
-  { name: "list_files", args: '{"path": "." }', desc: "Çalışma alanındaki dosyaları listeler (alt klasörler dahil)." },
-  { name: "read_file", args: '{"path": "src/x.py"}', desc: "Bir metin dosyasını okur." },
-  { name: "search_text", args: '{"query": "def median", "path": "."}', desc: "Dosyalarda metin arar (büyük/küçük harf duyarsız)." },
-  { name: "csv_summary", args: '{"path": "data/sales.csv", "group_by": "region", "value": "amount"}', desc: "CSV'yi hesaplar: satır sayısı, sütun istatistikleri; group_by+value verilirse gruplu toplam. Sayıları SEN hesaplama, bu aracı kullan." },
-  { name: "run_tests", args: "{}", desc: "Çalışma alanında tanımlı test komutunu çalıştırır ve gerçek çıktıyı döndürür." },
-  { name: "propose_edit", args: '{"path": "src/x.py", "find": "eski metin (dosyada tam bir kez geçmeli)", "replace": "yeni metin", "reason": "neden"}', desc: "Dosya değişikliği ÖNERİR. Diff kullanıcıya gösterilir, onay gelmeden dosya değişmez. Alternatif: find/replace yerine \"new_content\" ile tüm dosya." },
-  { name: "write_report", args: '{"path": "reports/summary.md", "content": "# ...", "reason": "neden"}', desc: "Yeni bir Markdown rapor dosyası ÖNERİR (onay gerekir). Yol .md ile bitmeli." },
-  { name: "finish", args: '{"summary": "ne yapıldı", "success": true}', desc: "Görevi bitirir. success yalnızca başarı koşulu gerçek araç çıktısıyla doğrulandıysa true olmalı." },
+  { name: "list_files", args: '{"path": "." }', desc: "Lists files in the workspace (recursive)." },
+  { name: "read_file", args: '{"path": "src/x.py"}', desc: "Reads a text file." },
+  { name: "search_text", args: '{"query": "def median", "path": "."}', desc: "Searches text in files (case-insensitive)." },
+  { name: "csv_summary", args: '{"path": "data/sales.csv", "group_by": "region", "value": "amount"}', desc: "Computes CSV statistics: row count, per-column stats; with group_by+value, grouped totals. Never compute numbers yourself, use this tool." },
+  { name: "run_tests", args: "{}", desc: "Runs the workspace's configured test command and returns the real output." },
+  { name: "propose_edit", args: '{"path": "src/x.py", "find": "exact old text (must occur once)", "replace": "new text", "reason": "why"}', desc: "PROPOSES a file change. The human sees the diff; nothing changes before approval. Use \"new_content\" instead of find/replace to create a new file or replace a whole file." },
+  { name: "write_report", args: '{"path": "reports/summary.md", "content": "# ...", "reason": "why"}', desc: "PROPOSES a new Markdown report file (needs approval). Path must end with .md." },
+  { name: "finish", args: '{"summary": "what was done", "success": true}', desc: "Ends the task. success may be true only if the success criteria were confirmed by real tool output." },
 ];
 
 export function listFiles(root, args = {}) {
   const { full, rel } = resolveInside(root, args.path ?? ".");
-  if (!fs.existsSync(full)) throw new PolicyError("not_found", `Bulunamadı: ${rel}`);
+  if (!fs.existsSync(full)) throw new PolicyError("not_found", `Not found: ${rel}`);
   const out = [];
   const walk = (dir, depth) => {
     if (depth > 6 || out.length >= 300) return;
@@ -45,16 +45,16 @@ export function listFiles(root, args = {}) {
 
 export function readFile(root, args = {}) {
   const { full, rel } = resolveInside(root, args.path);
-  if (!fs.existsSync(full) || !fs.statSync(full).isFile()) throw new PolicyError("not_found", `Dosya yok: ${rel}`);
+  if (!fs.existsSync(full) || !fs.statSync(full).isFile()) throw new PolicyError("not_found", `File not found: ${rel}`);
   const size = fs.statSync(full).size;
-  if (size > LIMITS.maxReadBytes) throw new PolicyError("too_large", `Dosya çok büyük (${size} bayt).`);
+  if (size > LIMITS.maxReadBytes) throw new PolicyError("too_large", `File too large (${size} bytes).`);
   const content = fs.readFileSync(full, "utf8");
   return { path: rel, total_lines: content.split("\n").length, content };
 }
 
 export function searchText(root, args = {}) {
   const q = String(args.query ?? "").toLowerCase();
-  if (!q) throw new PolicyError("bad_args", "query boş olamaz.");
+  if (!q) throw new PolicyError("bad_args", "query must not be empty.");
   const { files } = listFiles(root, { path: args.path ?? "." });
   const hits = [];
   for (const f of files) {
@@ -95,7 +95,7 @@ const round = (x) => Math.round(x * 100) / 100;
 export function csvSummary(root, args = {}) {
   const { content, path: rel } = readFile(root, { path: args.path });
   const rows = parseCsv(content);
-  if (rows.length < 1) throw new PolicyError("bad_csv", "CSV boş.");
+  if (rows.length < 1) throw new PolicyError("bad_csv", "CSV is empty.");
   const header = rows[0].map((h) => h.trim());
   const data = rows.slice(1);
   const bad_rows = data.filter((r) => r.length !== header.length).length;
@@ -118,11 +118,11 @@ export function csvSummary(root, args = {}) {
   if (args.group_by) {
     const gi = header.indexOf(args.group_by);
     const vi = args.value ? header.indexOf(args.value) : -1;
-    if (gi < 0) throw new PolicyError("bad_args", `Sütun yok: ${args.group_by}`);
-    if (args.value && vi < 0) throw new PolicyError("bad_args", `Sütun yok: ${args.value}`);
+    if (gi < 0) throw new PolicyError("bad_args", `No such column: ${args.group_by}`);
+    if (args.value && vi < 0) throw new PolicyError("bad_args", `No such column: ${args.value}`);
     const g = {};
     for (const r of good) {
-      const k = r[gi].trim() || "(boş)";
+      const k = r[gi].trim() || "(empty)";
       g[k] ??= { group: k, rows: 0, sum: 0 };
       g[k].rows++;
       if (vi >= 0) { const n = Number(r[vi]); if (Number.isFinite(n)) g[k].sum += n; }
@@ -146,7 +146,7 @@ function childEnv() {
 
 export function runTests(root, _args = {}, { signal, timeoutMs = LIMITS.testTimeoutMs } = {}) {
   const cfg = loadWorkspaceConfig(root);
-  if (!cfg.test_command) throw new PolicyError("no_tests", "Bu çalışma alanında test komutu tanımlı değil (localpilot.json).");
+  if (!cfg.test_command) throw new PolicyError("no_tests", "No test command is configured for this workspace (localpilot.json).");
   const [exeTok, ...argv] = cfg.test_command;
   const exe = resolveExecutable(exeTok);
   const started = Date.now();
@@ -177,7 +177,7 @@ export function runTests(root, _args = {}, { signal, timeoutMs = LIMITS.testTime
         duration_ms: Date.now() - started, ...summary, output_truncated: truncated, output: out,
       });
     };
-    child.on("error", (e) => done(null, e.code === "ENOENT" ? `Komut bulunamadı: ${exe} (LP_PYTHON ayarını kontrol et)` : e.message));
+    child.on("error", (e) => done(null, e.code === "ENOENT" ? `Command not found: ${exe} (check LP_PYTHON)` : e.message));
     child.on("close", (code) => done(code, null));
   });
 }
@@ -201,24 +201,24 @@ function summarize(out) {
 // Build (but do not apply) a file write. Returns the data for an approval row.
 export function prepareWrite(root, args = {}, { reportOnly = false } = {}) {
   const { full, rel } = resolveInside(root, args.path, { forWrite: true });
-  if (reportOnly && !rel.toLowerCase().endsWith(".md")) throw new PolicyError("bad_args", "Rapor yolu .md ile bitmeli.");
+  if (reportOnly && !rel.toLowerCase().endsWith(".md")) throw new PolicyError("bad_args", "Report path must end with .md.");
   const exists = fs.existsSync(full);
-  if (exists && !fs.statSync(full).isFile()) throw new PolicyError("bad_args", `Bir klasörün üzerine yazılamaz: ${rel}`);
+  if (exists && !fs.statSync(full).isFile()) throw new PolicyError("bad_args", `Cannot write over a directory: ${rel}`);
   const oldContent = exists ? fs.readFileSync(full, "utf8") : null;
   let newContent;
   if (typeof args.find === "string" && !reportOnly) {
-    if (oldContent === null) throw new PolicyError("not_found", `find/replace için dosya mevcut olmalı: ${rel}`);
-    if (!args.find) throw new PolicyError("bad_args", "find boş olamaz.");
+    if (oldContent === null) throw new PolicyError("not_found", `find/replace needs an existing file: ${rel}`);
+    if (!args.find) throw new PolicyError("bad_args", "find must not be empty.");
     const count = oldContent.split(args.find).length - 1;
-    if (count !== 1) throw new PolicyError("bad_args", `find metni dosyada tam 1 kez geçmeli, ${count} kez geçiyor. Önce read_file ile dosyayı oku ve birebir kopyala.`);
+    if (count !== 1) throw new PolicyError("bad_args", `find text must occur exactly once in the file, found ${count} times. Copy it exactly from read_file output.`);
     newContent = oldContent.replace(args.find, () => String(args.replace ?? ""));
   } else {
     const c = reportOnly ? args.content : args.new_content;
-    if (typeof c !== "string") throw new PolicyError("bad_args", reportOnly ? "content gerekli." : "find/replace veya new_content gerekli.");
+    if (typeof c !== "string") throw new PolicyError("bad_args", reportOnly ? "content is required." : "find/replace or new_content is required.");
     newContent = c;
   }
-  if (Buffer.byteLength(newContent, "utf8") > LIMITS.maxWriteBytes) throw new PolicyError("too_large", "Yazılacak içerik çok büyük.");
-  if (oldContent === newContent) throw new PolicyError("no_change", "Önerilen değişiklik dosyayı değiştirmiyor.");
+  if (Buffer.byteLength(newContent, "utf8") > LIMITS.maxWriteBytes) throw new PolicyError("too_large", "Content to write is too large.");
+  if (oldContent === newContent) throw new PolicyError("no_change", "The proposed change does not change the file.");
   const old_sha256 = oldContent === null ? null : sha256(oldContent);
   return {
     kind: "write_file", path: rel, new_content: newContent, old_sha256,
@@ -232,10 +232,10 @@ export function prepareWrite(root, args = {}, { reportOnly = false } = {}) {
 export function applyWrite(root, approval) {
   const { full, rel } = resolveInside(root, approval.path, { forWrite: true });
   const expectOp = sha256(JSON.stringify([approval.path, approval.old_sha256, sha256(approval.new_content)]));
-  if (expectOp !== approval.op_sha256 || rel !== approval.path) throw new PolicyError("tampered", "Onaylanan işlem kaydı tutarsız.");
+  if (expectOp !== approval.op_sha256 || rel !== approval.path) throw new PolicyError("tampered", "Approved operation record does not match.");
   const exists = fs.existsSync(full);
   const current = exists ? sha256(fs.readFileSync(full, "utf8")) : null;
-  if (current !== approval.old_sha256) throw new PolicyError("stale", "Dosya, diff hazırlandıktan sonra değişmiş; onay geçersiz.");
+  if (current !== approval.old_sha256) throw new PolicyError("stale", "File changed after the diff was prepared; approval is void.");
   fs.mkdirSync(path.dirname(full), { recursive: true });
   fs.writeFileSync(full, approval.new_content, "utf8");
   return { path: rel, bytes: Buffer.byteLength(approval.new_content, "utf8") };
