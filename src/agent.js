@@ -7,6 +7,7 @@ import { extractJson } from "./model.js";
 import { checkTool, PolicyError, LIMITS, loadWorkspaceConfig, resolveInside } from "./policy.js";
 import * as T from "./tools.js";
 import { detectLang, msg, LANG_NAME, REPORT } from "./i18n.js";
+import { compactConversation, chars, estimateNeurons } from "./context.js";
 
 const TERMINAL = new Set(["succeeded", "failed", "cancelled"]);
 const OBS_LIMIT = 8000;
@@ -224,9 +225,18 @@ export class Agent extends EventEmitter {
     const ask = async (convo) => {
       budget();
       const cur = this.db.getTask(id);
-      this.db.updateTask(id, { model_calls: cur.model_calls + 1 });
-      const r = await model.chat(convo, { signal });
+      const sent = compactConversation(convo);
+      const r = await model.chat(sent, { signal });
       if (signal.aborted) throw new Abort();
+      // Real token counts when the provider reports them; otherwise a ~4 chars/token estimate.
+      const tin = r.usage?.prompt_tokens ?? Math.ceil(chars(sent) / 4);
+      const tout = r.usage?.completion_tokens ?? Math.ceil(String(r.content).length / 4);
+      this.db.updateTask(id, {
+        model_calls: cur.model_calls + 1,
+        tokens_in: cur.tokens_in + tin, tokens_out: cur.tokens_out + tout,
+        ctx_full_chars: cur.ctx_full_chars + chars(convo), ctx_sent_chars: cur.ctx_sent_chars + chars(sent),
+        usage_estimated: cur.usage_estimated || (r.usage ? 0 : 1),
+      });
       return r.content;
     };
     // Ask, parse JSON, give the model one chance to fix invalid output.

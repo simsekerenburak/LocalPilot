@@ -1,6 +1,9 @@
 // UI strings. Language: saved choice, else the browser language.
+const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 export const STRINGS = {
   en: {
+    usage: (t) => `${k(t.tokens_in)} in · ${k(t.tokens_out)} out tokens${t.neurons_est != null ? ` · ≈${k(t.neurons_est)} neurons` : ""}${t.ctx_full_chars ? ` · context −${Math.round(100 - (100 * t.ctx_sent_chars) / t.ctx_full_chars)}%` : ""}${t.usage_estimated ? " (estimated)" : ""}`,
+    usageTip: "Tokens reported by the model provider. Neurons are Cloudflare's billing unit (10,000 free per day). Context % is how much the compaction saved.",
     dashTitle: "What should the agent do?", heroSub: "LocalPilot plans, works on a sandboxed copy, asks before every change, and proves the result with real tests.", flow: ["Plan", "Read code", "Propose diff", "Your approval", "Run tests", "Verified"], passedLow: "passed", failedLow: "failing", hasTests: "has tests", model: "Model", changes: "Reviewed changes",
     calls: (t) => `${t.model_calls} model calls · ${t.tool_calls} tool calls`,
     guardsTitle: "Guardrails", guards: [["stop", "No shell, delete or network tools"], ["approve", "Secret files and paths outside the workspace are blocked"], ["test", "Only the test command you configured can run"], ["history", "Budgets, timeouts and a full audit trail"]],
@@ -42,6 +45,8 @@ export const STRINGS = {
     },
   },
   tr: {
+    usage: (t) => `${k(t.tokens_in)} giriş · ${k(t.tokens_out)} çıkış token${t.neurons_est != null ? ` · ≈${k(t.neurons_est)} neuron` : ""}${t.ctx_full_chars ? ` · bağlam −%${Math.round(100 - (100 * t.ctx_sent_chars) / t.ctx_full_chars)}` : ""}${t.usage_estimated ? " (tahmini)" : ""}`,
+    usageTip: "Token sayıları model sağlayıcısından gelir. Neuron, Cloudflare'in faturalama birimidir (günde 10.000 ücretsiz). Bağlam yüzdesi sıkıştırmanın tasarrufudur.",
     dashTitle: "Ajan ne yapsın?", heroSub: "LocalPilot plan yapar, izole bir kopyada çalışır, her değişiklikten önce sorar ve sonucu gerçek testlerle kanıtlar.", flow: ["Plan", "Kodu oku", "Diff öner", "Senin onayın", "Testleri çalıştır", "Doğrulandı"], passedLow: "geçti", failedLow: "başarısız", hasTests: "testli", model: "Model", changes: "İncelenen değişiklikler",
     calls: (t) => `${t.model_calls} model çağrısı · ${t.tool_calls} araç çağrısı`,
     guardsTitle: "Güvenlik sınırları", guards: [["stop", "Kabuk, silme ve ağ araçları yok"], ["approve", "Gizli dosyalar ve çalışma alanı dışı yollar engellenir"], ["test", "Yalnızca senin tanımladığın test komutu çalışır"], ["history", "Bütçe, zaman sınırı ve eksiksiz kayıt"]],

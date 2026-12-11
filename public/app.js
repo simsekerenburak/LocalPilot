@@ -228,7 +228,7 @@ function taskDetail({ task, messages, steps, approvals, artifacts }) {
         <h2>${esc(task.prompt.split("\n")[0])}</h2>
         <div class="row">${statusPill(task.status)}${live ? `<button class="bad" id="cancelBtn">${S.cancel}</button>` : ""}</div>
       </div>
-      <div class="meta"><span>${S.workspace}: <code>${esc(task.workspace)}</code></span><span>${S.model}: <code>${esc(task.model.replace(/^workersai:@cf\//, ""))}</code></span><span>${S.calls(task)}</span><span>${fmtTime(task.created_at)}</span></div>
+      <div class="meta"><span>${S.workspace}: <code>${esc(task.workspace)}</code></span><span>${S.model}: <code>${esc(task.model.replace(/^workersai:@cf\//, ""))}</code></span><span>${S.calls(task)}</span>${task.tokens_in ? `<span title="${esc(S.usageTip)}">${S.usage(task)}</span>` : ""}<span>${fmtTime(task.created_at)}</span></div>
       ${task.error ? `<div class="banner" style="margin:12px 0 0">${esc(task.error)}</div>` : ""}
       ${plan ? `<ol class="planroute">${plan.plan.map((p) => `<li class="r-${esc(p.risk)}" title="${esc(p.goal)}">${ic(TOOL_ICON[p.tool] || "plan", 15)}<span>${esc(p.goal)}</span></li>`).join("")}</ol>` : ""}
       ${testRuns(steps)}

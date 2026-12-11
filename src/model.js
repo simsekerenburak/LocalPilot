@@ -71,8 +71,9 @@ function scripted(script) {
     async chat(messages) {
       const step = script[i++];
       if (step === undefined) throw new Error("Test betiği bitti.");
-      const content = typeof step === "function" ? step(messages) : step;
-      return { content: typeof content === "string" ? content : JSON.stringify(content), usage: null };
+      const out = typeof step === "function" ? step(messages) : step;
+      if (out && typeof out === "object" && "content" in out) return { content: String(out.content), usage: out.usage ?? null };
+      return { content: typeof out === "string" ? out : JSON.stringify(out), usage: null };
     },
   };
 }

@@ -4,7 +4,7 @@ All numbers here come from real runs. Sections marked **PENDING** have not been 
 
 ## 1. Automated tests (`npm test`)
 - **Environment:** Linux, Node v22.23.5, Python 3. Date: 11 Dec 2026.
-- **Result (latest):** 41 / 41 passed. Earlier run: 32 / 32 passed, 0 failed, 0 skipped. Duration 1.28 s.
+- **Result (latest):** 49 / 49 passed. Earlier run: 32 / 32 passed, 0 failed, 0 skipped. Duration 1.28 s.
 - These tests use the scripted **test adapter**, which is not an AI model. They check the orchestrator, policy, tools and API. They do not measure model quality.
 
 | Area | Test | Expected | Actual |
@@ -79,6 +79,17 @@ Fixes made during the session, each covered by a new automated test:
 2. **Reject then recover.** A rejection no longer fails the task if a corrected proposal is approved later and verification passes.
 3. **Verification-driven retry.** If the model calls `finish` while the latest tests fail and budget remains, it is sent back, at most twice.
 4. **Reviewer comments on rejection.** The comment is passed to the model. Human rejections are now stored as `rejected`, not `denied`, and are not counted as policy blocks. Old rows are relabelled by a migration.
+
+### Context compaction (added 11 Dec, evening)
+Before each model call, LocalPilot now sends a compacted copy of the conversation and keeps the full one in the database. Recent outputs, the newest read of each file and all model actions are kept; older bulky tool outputs and old edit texts become one-line summaries. The effect was measured by replaying the real conversations of the live session (total characters sent over all model calls):
+
+| Task | Model calls | Without compaction | With compaction | Saved |
+|---|---|---|---|---|
+| #3 shop-cart (3 files) | 17 | 292,911 | 200,302 | 32% |
+| #1 meeting-notes | 8 | 42,727 | 42,727 | 0% (short task, nothing old enough to compact) |
+| #4 attack test | 7 | 30,420 | 30,420 | 0% |
+
+Each task now records input/output tokens (as reported by Workers AI) and shows an estimated neuron cost, using Cloudflare's published prices: Llama 3.3 70B fp8-fast costs 26,668 neurons per million input tokens and 204,805 per million output tokens. **The real-model effect of compaction on success rate has not been measured yet.**
 
 ## 3. Manual UI check (with the real model)
 - [x] Task created from the dashboard, plan visible, live steps (tasks #1–#4 above)

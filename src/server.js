@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { PolicyError, LIMITS, TOOL_RISK } from "./policy.js";
+import { estimateNeurons } from "./context.js";
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
 const LOOPBACK_HOSTS = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
@@ -79,7 +80,7 @@ export function createServer({ agent, db, publicDir, modelInfo, pub = null }) {
         if (!t) return send(res, 404, { error: "No such task." });
         const { convo_json, ...task } = t;
         return send(res, 200, {
-          task: { ...task, plan: t.plan_json ? JSON.parse(t.plan_json) : null },
+          task: { ...task, plan: t.plan_json ? JSON.parse(t.plan_json) : null, neurons_est: estimateNeurons(t.model, t.tokens_in, t.tokens_out) },
           messages: db.messages(id),
           steps: db.steps(id).map((s) => ({ ...s, args: JSON.parse(s.args_json), result: s.result_json ? JSON.parse(s.result_json) : null, args_json: undefined, result_json: undefined })),
           approvals: db.approvals(id).map(({ new_content, ...a }) => a),

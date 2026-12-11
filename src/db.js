@@ -20,7 +20,12 @@ CREATE TABLE IF NOT EXISTS tasks (
   error TEXT,
   model_calls INTEGER NOT NULL DEFAULT 0,
   tool_calls INTEGER NOT NULL DEFAULT 0,
-  active_ms INTEGER NOT NULL DEFAULT 0,  -- time spent planning/running (not waiting for approval)
+  active_ms INTEGER NOT NULL DEFAULT 0,
+  tokens_in INTEGER NOT NULL DEFAULT 0,
+  tokens_out INTEGER NOT NULL DEFAULT 0,
+  ctx_full_chars INTEGER NOT NULL DEFAULT 0,   -- conversation size before compaction (summed over calls)
+  ctx_sent_chars INTEGER NOT NULL DEFAULT 0,   -- what was actually sent
+  usage_estimated INTEGER NOT NULL DEFAULT 0,  -- 1 if the provider gave no token counts  -- time spent planning/running (not waiting for approval)
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   finished_at TEXT
@@ -91,6 +96,10 @@ export function openDb(file) {
   if (!db.prepare("PRAGMA table_info(approvals)").all().some((c) => c.name === "comment")) {
     db.exec("ALTER TABLE approvals ADD COLUMN comment TEXT");
   }
+  const cols = new Set(db.prepare("PRAGMA table_info(tasks)").all().map((c) => c.name));
+  for (const c of ["tokens_in", "tokens_out", "ctx_full_chars", "ctx_sent_chars", "usage_estimated"]) {
+    if (!cols.has(c)) db.exec(`ALTER TABLE tasks ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
+  }
   if (!db.prepare("PRAGMA table_info(tasks)").all().some((c) => c.name === "owner")) {
     db.exec("ALTER TABLE tasks ADD COLUMN owner TEXT");
   }
@@ -118,7 +127,7 @@ function wrap(db) {
     getTask: (id) => one("SELECT * FROM tasks WHERE id=?", id),
     // owner = null means "everything" (local mode); a string limits results to that browser session.
     listTasks: (limit = 100, owner = null) => all(
-      "SELECT id,title,workspace,status,model,lang,model_calls,tool_calls,created_at,updated_at,finished_at FROM tasks WHERE (? IS NULL OR owner = ?) ORDER BY id DESC LIMIT ?", owner, owner, limit),
+      "SELECT id,title,workspace,status,model,lang,model_calls,tool_calls,tokens_in,tokens_out,created_at,updated_at,finished_at FROM tasks WHERE (? IS NULL OR owner = ?) ORDER BY id DESC LIMIT ?", owner, owner, limit),
     countTasks: (owner, sinceIso, statuses = null) => one(
       `SELECT COUNT(*) AS n FROM tasks WHERE owner = ? AND created_at >= ?${statuses ? ` AND status IN (${statuses.map(() => "?").join(",")})` : ""}`,
       owner, sinceIso, ...(statuses || [])).n,
