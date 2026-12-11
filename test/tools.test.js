@@ -102,3 +102,10 @@ test("prepareWrite tolerates JSON-escaped find text (literal \\n) but still need
   assert.ok(!w.new_content.includes("\\n"), "no literal backslash-n written");
   assert.throws(() => T.prepareWrite(d, { path: "stats.py", find: "raise ValueError(\\n" }), /exactly once/);
 });
+
+test("prepareWrite does not double-indent when find omits the leading spaces but replace includes them", () => {
+  const d = copy("pycalc");
+  const w = T.prepareWrite(d, { path: "stats.py", find: 'raise ValueError("median() of empty list")', replace: '    raise ValueError("median() needs at least one value")' });
+  assert.match(w.new_content, /\n        raise ValueError\("median\(\) needs at least one value"\)\n/);
+  assert.doesNotMatch(w.new_content, /\n            raise ValueError\("median\(\) needs/);
+});
