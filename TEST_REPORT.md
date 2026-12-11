@@ -24,9 +24,37 @@ All numbers here come from real runs. Sections marked **PENDING** have not been 
 | API | foreign `Host` → 403, foreign `Origin` POST → 403, bad workspace → 400, approval content not leaked | as expected | ✅ |
 | Workers AI adapter | both response formats, token redacted from errors, missing credentials | as expected | ✅ |
 
-## 2. Real model (Workers AI) — PENDING
-Command: `npm run smoke -- --e2e 3` on Windows with model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
-(Results table goes here: success rate per scenario, duration, model/tool calls, failures with their reasons.)
+## 2. Real model (Workers AI)
+- **Date:** 11 Dec 2026, 10:58–11:02 TRT. **Machine:** Windows laptop, Node 24, Python 3.14.4.
+- **Model:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. Command: `npm run smoke -- --e2e 2`.
+- In this harness every proposal is approved automatically so runs can be repeated. The app itself never does that.
+- **Sample size is small (2 runs per scenario).** These are observations, not a success-rate claim.
+
+### Model selection (`npm run probe`, one agent-style JSON prompt each)
+| Model | Result | Latency |
+|---|---|---|
+| `@cf/qwen/qwen3-30b-a3b-fp8` (previous default) | HTTP 410, deprecated on 2026-11-20 | - |
+| `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | valid JSON, tool=read_file | 904 ms |
+| `@cf/mistralai/mistral-small-3.1-24b-instruct` | valid JSON, tool=read_file | 1135 ms |
+| `@cf/qwen/qwen2.5-coder-32b-instruct` | valid JSON, tool=run_tests | 1157 ms |
+| `@cf/meta/llama-4-scout-17b-16e-instruct` | valid JSON, tool=run_tests | 1202 ms |
+| `@cf/google/gemma-4-26b-a4b-it` | valid JSON, tool=run_tests | 3568 ms |
+| `@cf/openai/gpt-oss-20b` | empty reply | 417 ms |
+
+### End-to-end runs
+| Scenario | Run | Status | Time (s) | Model calls | Tool calls | Last test |
+|---|---|---|---|---|---|---|
+| pycalc (bug fix) | 1 | succeeded | 62.5 | 13 | 10 | 6/6 |
+| pycalc (bug fix) | 2 | succeeded | 37.9 | 9 | 7 | 6/6 |
+| sales-csv (report) | 1 | succeeded | 24.6 | 5 | 3 | - |
+| sales-csv (report) | 2 | succeeded | 10.9 | 5 | 3 | - |
+
+Result: 4 / 4 tasks reached `succeeded`. Both pycalc runs produced the correct one-line fix (`ordered[mid - 1] + ordered[mid]`), and the tests went from 4/6 to 6/6 after the change.
+
+### What I checked by hand
+- **CSV numbers:** I recomputed the totals independently with Python `csv`: 48 rows, 2 missing amounts, total 80372.5; Marmara 21763, İç Anadolu 17970.5, Karadeniz 16116, Ege 14267, Akdeniz 10256. Both reports match exactly.
+- **pycalc run 1:** the model first called `propose_edit` with a `find` text it had guessed without reading the file (it contained `values.sort()`, which is not in the file). The exact-match rule rejected it twice ("0 kez geçiyor"). The model then read `stats.py` and proposed the correct edit. That cost 4 extra model calls and about 25 s.
+- **sales-csv run 2:** the task asked for missing data too, but the report left out the missing-value count (run 1 included it). The status is still `succeeded`, because LocalPilot currently verifies code changes with tests and does **not** check report contents. This is a known gap.
 
 ## 3. Manual UI check (with the real model) — PENDING
 - [ ] Task created from the dashboard, plan visible, live steps
@@ -36,4 +64,6 @@ Command: `npm run smoke -- --e2e 3` on Windows with model `@cf/meta/llama-3.3-70
 - [ ] Restart server, history still there
 
 ## Known failures / open issues
-- None from the automated suite. Real-model behaviour has not been measured yet.
+- Report content is not verified (see sales-csv run 2).
+- The model sometimes proposes edits before reading the file. The exact-match rule catches it, but at the cost of extra calls.
+- 2 runs per scenario is too few for a success rate.

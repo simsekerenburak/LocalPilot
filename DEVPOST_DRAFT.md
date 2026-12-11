@@ -28,7 +28,7 @@ Node.js 22 (built-in `node:sqlite`, `node:http`, `node:test`), vanilla JS UI wit
 
 ## Results
 - 32 automated tests (orchestrator, policy, negative security cases, API, adapter), all passing.
-- Real-model results: **[fill from TEST_REPORT.md section 2 — do not estimate]**
+- Real model (Llama 3.3 70B on Workers AI), 2 runs per scenario: 4/4 tasks succeeded. Bug fix took 38–63 s (9–13 model calls), and the CSV report took 11–25 s (5 calls). The CSV totals were checked independently. Small sample, see TEST_REPORT.md.
 
 ## Impact
 It's a safe way for students and developers to hand repetitive technical work to an AI without giving it their whole machine. They still see and control every change.
