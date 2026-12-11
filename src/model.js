@@ -32,7 +32,7 @@ function workersAI({ accountId = process.env.CF_ACCOUNT_ID, token = process.env.
         throw new Error(`Workers AI hatası (HTTP ${res.status}): ${redact(msg, token)}`);
       }
       const r = body.result ?? {};
-      let content = r.response ?? r.choices?.[0]?.message?.content ?? r.output_text ?? "";
+      let content = r.response ?? r.choices?.[0]?.message?.content ?? r.output_text ?? outputText(r.output) ?? "";
       if (typeof content !== "string") content = JSON.stringify(content);
       return { content: stripThinking(content), usage: r.usage ?? null };
     },
@@ -52,6 +52,13 @@ function scripted(script) {
       return { content: typeof content === "string" ? content : JSON.stringify(content), usage: null };
     },
   };
+}
+
+// Responses-API style: {output: [{type: "message", content: [{type: "output_text", text}]}]}
+function outputText(output) {
+  if (!Array.isArray(output)) return undefined;
+  const texts = output.filter((o) => o?.type === "message").flatMap((o) => o.content ?? []).map((c) => c?.text).filter((t) => typeof t === "string");
+  return texts.length ? texts.join("") : undefined;
 }
 
 export function stripThinking(s) {

@@ -30,3 +30,8 @@ test("Workers AI adapter: missing credentials give a clear error", async () => {
   assert.equal(m.configured, false);
   await assert.rejects(m.chat([]), /CF_ACCOUNT_ID/);
 });
+
+test("Workers AI adapter: Responses-API output format", async () => {
+  const m = createModel("workersai", { accountId: "a", token: "t-abcdef", fetchImpl: fakeFetch(200, { success: true, result: { output: [{ type: "reasoning" }, { type: "message", content: [{ type: "output_text", text: "{\"tool\":\"x\"}" }] }] } }) });
+  assert.equal((await m.chat([])).content, '{"tool":"x"}');
+});

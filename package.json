@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.js",
     "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"test/*.test.js\"",
+    "probe": "node --disable-warning=ExperimentalWarning scripts/probe-models.js",
     "smoke": "node --disable-warning=ExperimentalWarning scripts/live-smoke.js"
   },
   "license": "MIT"
