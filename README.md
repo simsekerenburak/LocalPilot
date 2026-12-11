@@ -40,7 +40,7 @@ npm test                      # automated tests (no model key needed)
 npm run smoke                 # one real model call
 npm run smoke -- --e2e 3      # measure both demo tasks with the real model, 3 runs each
 ```
-Optional settings: `LP_MODEL` (default `@cf/qwen/qwen3-30b-a3b-fp8`), `LP_PYTHON`, `LP_PORT`, `LP_MAX_MODEL_CALLS`, `LP_MAX_TOOL_CALLS`, `LP_TASK_TIMEOUT_MS`, `LP_TEST_TIMEOUT_MS`.
+Optional settings: `LP_MODEL` (default `@cf/meta/llama-3.3-70b-instruct-fp8-fast`), `LP_PYTHON`, `LP_PORT`, `LP_MAX_MODEL_CALLS`, `LP_MAX_TOOL_CALLS`, `LP_TASK_TIMEOUT_MS`, `LP_TEST_TIMEOUT_MS`.
 
 ## Demo workspaces (synthetic)
 - `pycalc`: a small Python statistics module with one real bug (`median` of even-length lists). Example task: *"Find why the test fails, propose a fix, apply it after my approval and rerun the tests."*

@@ -25,7 +25,7 @@ All numbers here come from real runs. Sections marked **PENDING** have not been 
 | Workers AI adapter | both response formats, token redacted from errors, missing credentials | as expected | ✅ |
 
 ## 2. Real model (Workers AI) — PENDING
-Command: `npm run smoke -- --e2e 3` on Windows with model `@cf/qwen/qwen3-30b-a3b-fp8`.
+Command: `npm run smoke -- --e2e 3` on Windows with model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
 (Results table goes here: success rate per scenario, duration, model/tool calls, failures with their reasons.)
 
 ## 3. Manual UI check (with the real model) — PENDING

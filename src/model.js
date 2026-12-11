@@ -2,7 +2,7 @@
 // "scripted" replays fixed responses and exists ONLY for automated tests;
 // the UI labels it as a test adapter so it can never be mistaken for an AI demo.
 
-export const DEFAULT_MODEL = "@cf/qwen/qwen3-30b-a3b-fp8";
+export const DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
 export function createModel(kind = process.env.LP_MODEL_PROVIDER || "workersai", opts = {}) {
   if (kind === "workersai") return workersAI(opts);

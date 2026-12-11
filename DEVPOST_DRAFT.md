@@ -24,7 +24,7 @@ LocalPilot is a local-first task agent. You pick an allowed workspace and descri
 - Zero npm dependencies: `node server.js`
 
 ## How it's built
-Node.js 22 (built-in `node:sqlite`, `node:http`, `node:test`), vanilla JS UI with Server-Sent Events, and Cloudflare Workers AI (`@cf/qwen/qwen3-30b-a3b-fp8`) through its REST API. It started from the PC agent of my personal assistant project BEŞ (pre-event code is in `legacy/`; see CONTRIBUTIONS.md).
+Node.js 22 (built-in `node:sqlite`, `node:http`, `node:test`), vanilla JS UI with Server-Sent Events, and Cloudflare Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`) through its REST API. It started from the PC agent of my personal assistant project BEŞ (pre-event code is in `legacy/`; see CONTRIBUTIONS.md).
 
 ## Results
 - 32 automated tests (orchestrator, policy, negative security cases, API, adapter), all passing.

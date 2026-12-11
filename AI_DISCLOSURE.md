@@ -5,7 +5,7 @@
 - Earlier, pre-event BEŞ work (in `legacy/`) was also developed with AI assistance.
 
 ## AI model used by LocalPilot at runtime
-- **Cloudflare Workers AI**, default model `@cf/qwen/qwen3-30b-a3b-fp8` (configurable with `LP_MODEL`), called over the Workers AI REST API with my own account and free-tier quota.
+- **Cloudflare Workers AI**, default model `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (configurable with `LP_MODEL`), called over the Workers AI REST API with my own account and free-tier quota.
 - The `scripted` adapter in `src/model.js` is **not AI**. It replays fixed responses for the automated tests, and the server refuses to start with it.
 
 ## Third-party code and services

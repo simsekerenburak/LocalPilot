@@ -48,6 +48,7 @@ Bu dosyanın altındaki "İlerleme günlüğü"ne bak.
 
 ## İlerleme günlüğü
 - 10 Ara: repo, BEŞ tabanı commit'i, durum dosyası
+- 11 Ara 11:00: qwen3-30b Workers AI'da 20 Kas'ta kaldırılmış (HTTP 410). `npm run probe` ile 6 aday denendi; 5'i geçerli JSON verdi, gpt-oss-20b boş döndü. Varsayılan: llama-3.3-70b-instruct-fp8-fast (904 ms), yedek: mistral-small-3.1-24b (1135 ms).
 - 11 Ara sabah: model adaptör testleri (32/32), ölçüm betiği (scripts/live-smoke.js), README, CONTRIBUTIONS, AI_DISCLOSURE, TEST_REPORT (gerçek-model bölümü bekliyor), DEMO_SCRIPT, DEVPOST_DRAFT
 - 10 Ara: çekirdek (DB, policy, araçlar, diff+onay, Workers AI adaptörü, orchestrator, API) + arayüz (Panel, Görevler, Onaylar, Geçmiş, Ayarlar). 28 otomatik test geçiyor (test adaptörüyle; gerçek-model testi değil). Arayüz önizlemesi Playwright ile kontrol edildi, konsol hatası yok.
 
