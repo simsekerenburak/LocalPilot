@@ -4,7 +4,7 @@ All numbers here come from real runs. Sections marked **PENDING** have not been 
 
 ## 1. Automated tests (`npm test`)
 - **Environment:** Linux, Node v22.23.5, Python 3. Date: 11 Dec 2026.
-- **Result (latest):** 49 / 49 passed. Earlier run: 32 / 32 passed, 0 failed, 0 skipped. Duration 1.28 s.
+- **Result (latest):** 53 / 53 passed. Earlier run: 32 / 32 passed, 0 failed, 0 skipped. Duration 1.28 s.
 - These tests use the scripted **test adapter**, which is not an AI model. They check the orchestrator, policy, tools and API. They do not measure model quality.
 
 | Area | Test | Expected | Actual |
@@ -90,6 +90,9 @@ Before each model call, LocalPilot now sends a compacted copy of the conversatio
 | #4 attack test | 7 | 30,420 | 30,420 | 0% |
 
 Each task now records input/output tokens (as reported by Workers AI) and shows an estimated neuron cost, using Cloudflare's published prices: Llama 3.3 70B fp8-fast costs 26,668 neurons per million input tokens and 204,805 per million output tokens. **The real-model effect of compaction on success rate has not been measured yet.**
+
+### Parallel tasks (added 11 Dec, evening)
+Automated tests: with `concurrency 3`, three tasks run at once and a fourth waits (peak of 3 model calls in flight); every task gets its own workspace copy; cancelling one running task leaves the others running; `concurrency 1` keeps one-at-a-time behaviour. The proxy client retries a per-minute 429 and stops at once on the daily cap. **Not yet measured with the real model running three tasks at once.**
 
 ## 3. Manual UI check (with the real model)
 - [x] Task created from the dashboard, plan visible, live steps (tasks #1–#4 above)

@@ -54,7 +54,7 @@ export function createServer({ agent, db, publicDir, modelInfo, pub = null }) {
         req.on("close", () => clients.delete(c));
         return;
       }
-      if (p === "/api/health") return send(res, 200, { ok: true, ...modelInfo(), queue: agent.queue.length, running: agent.running?.taskId ?? null, public: pub ? { ...pub } : null });
+      if (p === "/api/health") return send(res, 200, { ok: true, ...modelInfo(), queue: agent.queue.length, running: [...agent.running.keys()], concurrency: agent.concurrency, public: pub ? { ...pub } : null });
       if (p === "/api/settings") return send(res, 200, { ...modelInfo(), limits: LIMITS, tools: TOOL_RISK, host: "127.0.0.1" });
       if (p === "/api/workspaces") return send(res, 200, agent.listWorkspaces());
       if (p === "/api/stats") return send(res, 200, db.stats(owner));
@@ -68,7 +68,7 @@ export function createServer({ agent, db, publicDir, modelInfo, pub = null }) {
             return send(res, 429, { error: "Finish or cancel your current task before starting another one (public demo limit)." });
           }
           if (db.countTasks(owner, hourAgo) >= pub.perHour) return send(res, 429, { error: `Public demo limit: ${pub.perHour} tasks per hour per visitor. Clone the repo to run without limits.` });
-          if (agent.queue.length + (agent.running ? 1 : 0) >= pub.maxQueue) return send(res, 503, { error: "The demo is busy right now. Please try again in a minute." });
+          if (agent.load >= pub.maxQueue) return send(res, 503, { error: "The demo is busy right now. Please try again in a minute." });
         }
         const id = agent.createTask({ prompt: body.prompt, workspace: body.workspace, owner });
         return send(res, 201, { id });

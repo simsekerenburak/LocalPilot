@@ -41,23 +41,38 @@ function workersAI({ accountId = process.env.CF_ACCOUNT_ID, token = process.env.
 }
 
 // Public demo: calls the localpilot-ai Worker (deploy/model-proxy), which holds no token here.
-function proxy({ url = process.env.LP_PROXY_URL, key = process.env.LP_PROXY_KEY, model = process.env.LP_MODEL || DEFAULT_MODEL, fetchImpl = fetch } = {}) {
+// Wait that gives up early when the task is cancelled.
+const pause = (ms, signal) => new Promise((resolve, reject) => {
+  if (signal?.aborted) return reject(signal.reason);
+  const t = setTimeout(resolve, ms);
+  signal?.addEventListener("abort", () => { clearTimeout(t); reject(signal.reason); }, { once: true });
+});
+
+function proxy({ url = process.env.LP_PROXY_URL, key = process.env.LP_PROXY_KEY, model = process.env.LP_MODEL || DEFAULT_MODEL, fetchImpl = fetch, retryDelaysMs = [4000, 10000, 20000] } = {}) {
   return {
     name: `workersai:${model}`,
     isReal: true,
     configured: Boolean(url && key),
     async chat(messages, { signal } = {}) {
       if (!url || !key) throw new Error("Model proxy not configured: LP_PROXY_URL and LP_PROXY_KEY are required.");
-      const timeout = AbortSignal.timeout(90_000);
-      const res = await fetchImpl(url.replace(/\/$/, "") + "/run", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model, messages, max_tokens: 2048, temperature: 0.2 }),
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(`Model proxy error (HTTP ${res.status}): ${redact(body?.error ?? "", key)}`);
-      return { content: stripThinking(String(body?.content ?? "")), usage: body?.usage ?? null };
+      // With several tasks running at once the per-minute limit can be hit briefly:
+      // wait and retry. The daily cap is final and is reported at once.
+      for (let attempt = 0; ; attempt++) {
+        const timeout = AbortSignal.timeout(90_000);
+        const res = await fetchImpl(url.replace(/\/$/, "") + "/run", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ model, messages, max_tokens: 2048, temperature: 0.2 }),
+          signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        });
+        const body = await res.json().catch(() => null);
+        if (res.status === 429 && body?.code !== "daily_cap" && attempt < retryDelaysMs.length) {
+          await pause(retryDelaysMs[attempt], signal);
+          continue;
+        }
+        if (!res.ok) throw new Error(`Model proxy error (HTTP ${res.status}): ${redact(body?.error ?? "", key)}`);
+        return { content: stripThinking(String(body?.content ?? "")), usage: body?.usage ?? null };
+      }
     },
   };
 }
@@ -71,7 +86,7 @@ function scripted(script) {
     async chat(messages) {
       const step = script[i++];
       if (step === undefined) throw new Error("Test betiği bitti.");
-      const out = typeof step === "function" ? step(messages) : step;
+      const out = await (typeof step === "function" ? step(messages) : step);
       if (out && typeof out === "object" && "content" in out) return { content: String(out.content), usage: out.usage ?? null };
       return { content: typeof out === "string" ? out : JSON.stringify(out), usage: null };
     },

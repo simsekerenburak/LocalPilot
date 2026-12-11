@@ -39,3 +39,21 @@ test("proxy worker: daily cap and quota errors become a clear 429", async () => 
   const q = await worker.fetch(req(body), env({ AI: { run: async () => { throw new Error("4006: you have used up your daily free allocation"); } } }));
   assert.equal(q.status, 429);
 });
+
+test("proxy retries a per-minute 429 but reports the daily cap at once", async () => {
+  let calls = 0;
+  const replies = [
+    { status: 429, body: { error: "rate limited" } },
+    { status: 200, body: { content: "ok", usage: { prompt_tokens: 1, completion_tokens: 1 } } },
+  ];
+  const fetchImpl = async () => { const r = replies[calls++]; return { ok: r.status === 200, status: r.status, json: async () => r.body }; };
+  const m = createModel("proxy", { url: "https://x.test", key: "k", fetchImpl, retryDelaysMs: [5] });
+  assert.equal((await m.chat([{ role: "user", content: "hi" }])).content, "ok");
+  assert.equal(calls, 2);
+
+  calls = 0;
+  const cap = async () => { calls++; return { ok: false, status: 429, json: async () => ({ error: "daily demo quota reached", code: "daily_cap" }) }; };
+  const m2 = createModel("proxy", { url: "https://x.test", key: "k", fetchImpl: cap, retryDelaysMs: [5, 5] });
+  await assert.rejects(m2.chat([{ role: "user", content: "hi" }]), /daily demo quota/);
+  assert.equal(calls, 1);
+});

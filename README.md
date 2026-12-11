@@ -70,7 +70,7 @@ src/server.js ── src/agent.js  (queue · plan → execute → verify → rep
                     ├── src/diff.js    unified diff
                     └── src/db.js      SQLite: tasks, messages, steps, approvals, events, artifacts
 ```
-Task states: `queued → planning → running ⇄ awaiting_approval → succeeded | failed | cancelled`. One task executes at a time (safe single queue). Several tasks can be open and waiting.
+Task states: `queued → planning → running ⇄ awaiting_approval → succeeded | failed | cancelled`. Up to three tasks execute at once (`LP_CONCURRENCY`, default 3); more wait in a queue. Each task has its own copy of the workspace and its own conversation, so parallel tasks cannot see or change each other's files. A task waiting for your approval does not hold a slot. If the model proxy's per-minute limit is hit, the call waits and retries; the daily cap is reported at once.
 
 ## Public live demo (how it is isolated)
 The hosted demo runs the same code in a Docker container on Render (free tier) with `LP_PUBLIC=1`. It sleeps when idle, so the first load can take about a minute:

@@ -22,7 +22,7 @@ if (!PUBLIC && !["127.0.0.1", "localhost", "::1"].includes(HOST)) {
 const pub = PUBLIC ? {
   maxActive: 1,
   perHour: Number(process.env.LP_PUBLIC_PER_HOUR || 6),
-  maxQueue: Number(process.env.LP_PUBLIC_MAX_QUEUE || 4),
+  maxQueue: Number(process.env.LP_PUBLIC_MAX_QUEUE || 6),
   retentionMin: Number(process.env.LP_PUBLIC_RETENTION_MIN || 120),
 } : null;
 const dataDir = path.resolve(ROOT, process.env.LP_DATA_DIR || "data");
@@ -35,7 +35,8 @@ if (!["workersai", "proxy"].includes(provider)) {
 
 const db = openDb(path.join(dataDir, "localpilot.db"));
 const modelFactory = () => createModel(provider);
-const agent = new Agent({ db, modelFactory, dataDir, workspacesDir });
+const concurrency = Number(process.env.LP_CONCURRENCY || 3);
+const agent = new Agent({ db, modelFactory, dataDir, workspacesDir, concurrency });
 const probe = modelFactory();
 const modelInfo = () => ({ model: probe.name, real_model: probe.isReal, model_configured: probe.configured });
 
@@ -48,7 +49,7 @@ if (pub) {
   console.log(`PUBLIC DEMO MODE: per-browser sessions, ${pub.perHour} tasks/hour/visitor, tasks deleted after ${pub.retentionMin} min.`);
 }
 server.listen(PORT, HOST, () => {
-  console.log(`LocalPilot http://${HOST === "::1" ? "[::1]" : HOST}:${PORT}`);
+  console.log(`LocalPilot http://${HOST === "::1" ? "[::1]" : HOST}:${PORT}  (up to ${concurrency} tasks at once)`);
   console.log(`Model: ${probe.name}${probe.configured ? "" : provider === "proxy" ? "  (WARNING: LP_PROXY_URL / LP_PROXY_KEY missing)" : "  (UYARI: CF_ACCOUNT_ID / CF_API_TOKEN yok — .env dosyasını doldur)"}`);
   console.log(`Çalışma alanları: ${workspacesDir}`);
   if (recovered) console.log(`Yeniden başlatma: ${recovered} yarım görev güvenli duruma alındı.`);

@@ -1,5 +1,6 @@
 // Agent orchestrator: plan -> execute (tool loop) -> verify -> report.
-// One task executes at a time (safe single queue); several tasks can be open.
+// Up to `concurrency` tasks execute at once. Each one works in its own copy of the
+// workspace and has its own conversation, so they cannot see or touch each other.
 import fs from "node:fs";
 import path from "node:path";
 import { EventEmitter } from "node:events";
@@ -43,14 +44,15 @@ const ACT_INSTRUCTIONS = `Now execute the plan one tool call at a time. Each rep
 Call finish when done or when you cannot continue.`;
 
 export class Agent extends EventEmitter {
-  constructor({ db, modelFactory, dataDir, workspacesDir }) {
+  constructor({ db, modelFactory, dataDir, workspacesDir, concurrency = 1 }) {
     super();
     this.db = db;
     this.modelFactory = modelFactory; // () => model adapter
     this.dataDir = dataDir;
     this.workspacesDir = workspacesDir;
     this.queue = [];
-    this.running = null; // { taskId, controller }
+    this.concurrency = Math.max(1, Math.min(8, Number(concurrency) || 1));
+    this.running = new Map(); // taskId -> AbortController
     this.idleWaiters = [];
   }
 
@@ -109,7 +111,7 @@ export class Agent extends EventEmitter {
     if (TERMINAL.has(t.status)) return t.status;
     this.queue = this.queue.filter((x) => x !== taskId);
     for (const a of this.db.approvals(taskId)) if (a.status === "pending") this.db.decideApproval(a.id, "expired");
-    if (this.running?.taskId === taskId) this.running.controller.abort();
+    this.running.get(taskId)?.abort();
     this.setStatus(taskId, "cancelled");
     this.say(taskId, "system", msg(t.lang, "cancelled"));
     return "cancelled";
@@ -156,7 +158,7 @@ export class Agent extends EventEmitter {
     const before = new Date(Date.now() - retentionMs).toISOString();
     let n = 0;
     for (const t of this.db.oldTasks(before)) {
-      if (this.running?.taskId === t.id || this.queue.includes(t.id)) continue;
+      if (this.running.has(t.id) || this.queue.includes(t.id)) continue;
       const runs = path.resolve(this.dataDir, "runs");
       if (t.run_dir && path.resolve(t.run_dir).startsWith(runs + path.sep)) fs.rmSync(t.run_dir, { recursive: true, force: true });
       this.db.deleteTask(t.id);
@@ -182,16 +184,25 @@ export class Agent extends EventEmitter {
   }
 
   whenIdle() {
-    if (!this.running && !this.queue.length) return Promise.resolve();
+    if (!this.running.size && !this.queue.length) return Promise.resolve();
     return new Promise((r) => this.idleWaiters.push(r));
   }
 
-  async pump() {
-    if (this.running) return;
-    const id = this.queue.shift();
-    if (id === undefined) { this.idleWaiters.splice(0).forEach((r) => r()); return; }
-    const controller = new AbortController();
-    this.running = { taskId: id, controller };
+  // How many tasks are queued or executing right now.
+  get load() { return this.queue.length + this.running.size; }
+
+  pump() {
+    while (this.running.size < this.concurrency && this.queue.length) {
+      const id = this.queue.shift();
+      if (this.running.has(id)) continue;
+      const controller = new AbortController();
+      this.running.set(id, controller);
+      this.execute(id, controller);
+    }
+    if (!this.running.size && !this.queue.length) this.idleWaiters.splice(0).forEach((r) => r());
+  }
+
+  async execute(id, controller) {
     const started = Date.now();
     try {
       await this.runTask(id, controller.signal, started);
@@ -204,7 +215,7 @@ export class Agent extends EventEmitter {
     } finally {
       const t = this.db.getTask(id);
       if (t) this.db.updateTask(id, { active_ms: t.active_ms + (Date.now() - started) });
-      this.running = null;
+      this.running.delete(id);
       setImmediate(() => this.pump());
     }
   }
