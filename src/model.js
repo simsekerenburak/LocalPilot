@@ -4,6 +4,31 @@
 
 export const DEFAULT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
+export const FALLBACK_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct";
+
+// Main model with a backup. If the main model errors, or its reply could not be used
+// (opts.preferBackup), the backup answers instead. A cancelled task or the shared daily
+// quota is not retried: the backup runs on the same account and would fail too.
+export function withFallback(primary, backup) {
+  if (!backup) return primary;
+  return {
+    name: primary.name, backupName: backup.name, isReal: primary.isReal, configured: primary.configured,
+    async chat(messages, opts = {}) {
+      if (!opts.preferBackup) {
+        try {
+          return await primary.chat(messages, opts);
+        } catch (e) {
+          if (opts.signal?.aborted || /daily|quota|not configured|yapılandırılmamış/i.test(e.message)) throw e;
+          const r = await backup.chat(messages, opts);
+          return { ...r, model: backup.name, fallbackReason: e.message };
+        }
+      }
+      const r = await backup.chat(messages, opts);
+      return { ...r, model: backup.name, fallbackReason: "unusable reply" };
+    },
+  };
+}
+
 export function createModel(kind = process.env.LP_MODEL_PROVIDER || "workersai", opts = {}) {
   if (kind === "workersai") return workersAI(opts);
   if (kind === "proxy") return proxy(opts);

@@ -191,7 +191,7 @@ async function renderTasks(id) {
   };
 }
 
-const WP_ICON = { pass: "verify", fail: "test", blocked: "stop", ok: "approve", rej: "approve" };
+const WP_ICON = { pass: "verify", fail: "test", blocked: "stop", ok: "approve", rej: "approve", swap: "swap" };
 function wpClass(m) {
   const c = m.content;
   if (m.role === "user") return "user";
@@ -201,6 +201,7 @@ function wpClass(m) {
   if (/^(Tests|Testler): /.test(c)) return "system fail";
   if (c.startsWith("✔")) return "system ok";
   if (c.startsWith("✖") || c.startsWith("↻")) return "system rej";
+  if (c.startsWith("⇄")) return "system swap";
   return "system";
 }
 
@@ -214,6 +215,33 @@ function testRuns(steps) {
     return `<div class="run ${last ? "last" : ""}" title="${S.step} ${r.seq}"><div class="segs">${segs}</div><small>${t.tests_passed}/${t.tests_total} ${t.passed ? S.passedLow : S.failedLow}</small></div>`;
   };
   return `<div class="runs" aria-label="${esc(S.testResults)}">${runs.map((r, k) => (k ? `<span class="arrow" aria-hidden="true">→</span>` : "") + strip(r, k === runs.length - 1)).join("")}</div>`;
+}
+
+// Plan steps light up as the agent works: done, the one it is on now, still to do.
+function planProgress(plan, steps, task) {
+  const ids = plan.plan.map((p) => p.id);
+  const live = ["queued", "planning", "running", "awaiting_approval"].includes(task.status);
+  const tagged = steps.filter((s) => s.plan_step && ids.includes(s.plan_step));
+  const current = tagged.length ? tagged[tagged.length - 1].plan_step : null;
+  const curIdx = ids.indexOf(current);
+  return plan.plan.map((p, i) => {
+    const mine = tagged.filter((s) => s.plan_step === p.id);
+    let state = "todo";
+    if (live && p.id === current) state = task.status === "awaiting_approval" ? "waiting" : "active";
+    else if (mine.length && (i < curIdx || !live) && mine.some((s) => s.status === "ok")) state = "done";
+    else if (mine.length) state = "tried";
+    else if (i < curIdx) state = "skipped";
+    return { ...p, state, calls: mine.length };
+  });
+}
+
+function planRoute(plan, steps, task) {
+  const prog = planProgress(plan, steps, task);
+  const done = prog.filter((p) => p.state === "done").length;
+  return `<ol class="planroute" aria-label="${esc(S.planProgress(done, prog.length))}">${prog.map((p) => `
+    <li class="r-${esc(p.risk)} st-${p.state}" title="${esc(`${p.id} · ${S.planState[p.state]}${p.calls ? ` · ${S.toolCalls(p.calls)}` : ""}\n${p.goal}`)}">
+      ${p.state === "done" ? ic("verify", 15) : ic(TOOL_ICON[p.tool] || "plan", 15)}<span>${esc(p.goal)}</span>${p.state === "active" || p.state === "waiting" ? `<em>${esc(S.planState[p.state])}</em>` : ""}
+    </li>`).join("")}</ol>`;
 }
 
 function taskDetail({ task, messages, steps, approvals, artifacts }) {
@@ -230,14 +258,14 @@ function taskDetail({ task, messages, steps, approvals, artifacts }) {
       </div>
       <div class="meta"><span>${S.workspace}: <code>${esc(task.workspace)}</code></span><span>${S.model}: <code>${esc(task.model.replace(/^workersai:@cf\//, ""))}</code></span><span>${S.calls(task)}</span>${task.tokens_in ? `<span title="${esc(S.usageTip)}">${S.usage(task)}</span>` : ""}<span>${fmtTime(task.created_at)}</span></div>
       ${task.error ? `<div class="banner" style="margin:12px 0 0">${esc(task.error)}</div>` : ""}
-      ${plan ? `<ol class="planroute">${plan.plan.map((p) => `<li class="r-${esc(p.risk)}" title="${esc(p.goal)}">${ic(TOOL_ICON[p.tool] || "plan", 15)}<span>${esc(p.goal)}</span></li>`).join("")}</ol>` : ""}
+      ${plan ? planRoute(plan, steps, task) : ""}
       ${testRuns(steps)}
     </div>
     ${pending.map(approvalCard).join("")}
     <div class="card">
       <h2>${S.chat}</h2>
       <div class="route">
-        ${messages.filter((m, k) => !(k === 0 && m.role === "user")).map((m) => { const c = wpClass(m); const icn = WP_ICON[c.split(" ")[1]]; return `<div class="wp ${c}${icn ? " has-ic" : ""}">${icn ? `<span class="dot">${ic(icn, 13)}</span>` : ""}<div class="txt">${esc(icn ? m.content.replace(/^[✔✖⛔↻]\s*/u, "") : m.content)}</div></div>`; }).join("")}
+        ${messages.filter((m, k) => !(k === 0 && m.role === "user")).map((m) => { const c = wpClass(m); const icn = WP_ICON[c.split(" ")[1]]; return `<div class="wp ${c}${icn ? " has-ic" : ""}">${icn ? `<span class="dot">${ic(icn, 13)}</span>` : ""}<div class="txt">${esc(icn ? m.content.replace(/^[✔✖⛔↻⇄]\s*/u, "") : m.content)}</div></div>`; }).join("")}
         ${live && task.status !== "awaiting_approval" ? `<div class="wp agent live"><div class="txt">${S.st[task.status]}…</div></div>` : ""}
       </div>
     </div>

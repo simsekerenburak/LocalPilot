@@ -4,7 +4,7 @@ All numbers here come from real runs. Sections marked **PENDING** have not been 
 
 ## 1. Automated tests (`npm test`)
 - **Environment:** Linux, Node v22.23.5, Python 3. Date: 11 Dec 2026.
-- **Result (latest):** 53 / 53 passed. Earlier run: 32 / 32 passed, 0 failed, 0 skipped. Duration 1.28 s.
+- **Result (latest):** 58 / 58 passed. Earlier run: 32 / 32 passed, 0 failed, 0 skipped. Duration 1.28 s.
 - These tests use the scripted **test adapter**, which is not an AI model. They check the orchestrator, policy, tools and API. They do not measure model quality.
 
 | Area | Test | Expected | Actual |
@@ -93,6 +93,9 @@ Each task now records input/output tokens (as reported by Workers AI) and shows 
 
 ### Parallel tasks (added 11 Dec, evening)
 Automated tests: with `concurrency 3`, three tasks run at once and a fourth waits (peak of 3 model calls in flight); every task gets its own workspace copy; cancelling one running task leaves the others running; `concurrency 1` keeps one-at-a-time behaviour. The proxy client retries a per-minute 429 and stops at once on the daily cap. **Not yet measured with the real model running three tasks at once.**
+
+### Live plan progress and backup model (added 11 Dec, evening)
+Automated tests: the model's own step id is used when it is real, otherwise the step is inferred from the tool without moving backwards; every tool call in a task is stored with its plan step; the backup model answers when the main model errors (not for quota errors or cancellation); an unparseable reply gets its retry from the backup model, and the switch is recorded and shown. The plan strip was checked visually with the test adapter (mid-task: 3 done, 1 waiting for approval, 1 not started; finished: 5 done). **Not yet exercised with real model failures.**
 
 ## 3. Manual UI check (with the real model)
 - [x] Task created from the dashboard, plan visible, live steps (tasks #1–#4 above)

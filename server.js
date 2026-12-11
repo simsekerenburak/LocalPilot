@@ -9,7 +9,7 @@ loadDotEnv(path.join(ROOT, ".env"));
 
 const { openDb } = await import("./src/db.js");
 const { Agent } = await import("./src/agent.js");
-const { createModel } = await import("./src/model.js");
+const { createModel, withFallback, DEFAULT_MODEL, FALLBACK_MODEL } = await import("./src/model.js");
 const { createServer } = await import("./src/server.js");
 
 const PORT = Number(process.env.LP_PORT || process.env.PORT || 7600);
@@ -34,11 +34,16 @@ if (!["workersai", "proxy"].includes(provider)) {
 }
 
 const db = openDb(path.join(dataDir, "localpilot.db"));
-const modelFactory = () => createModel(provider);
+// LP_FALLBACK_MODEL=off disables the backup model.
+const fallback = process.env.LP_FALLBACK_MODEL ?? FALLBACK_MODEL;
+const modelFactory = () => withFallback(
+  createModel(provider),
+  fallback && fallback !== "off" && fallback !== (process.env.LP_MODEL || DEFAULT_MODEL) ? createModel(provider, { model: fallback }) : null,
+);
 const concurrency = Number(process.env.LP_CONCURRENCY || 3);
 const agent = new Agent({ db, modelFactory, dataDir, workspacesDir, concurrency });
 const probe = modelFactory();
-const modelInfo = () => ({ model: probe.name, real_model: probe.isReal, model_configured: probe.configured });
+const modelInfo = () => ({ model: probe.name, backup_model: probe.backupName ?? null, real_model: probe.isReal, model_configured: probe.configured });
 
 const recovered = agent.recover();
 const server = createServer({ agent, db, publicDir: path.join(ROOT, "public"), modelInfo, pub });
@@ -50,7 +55,9 @@ if (pub) {
 }
 server.listen(PORT, HOST, () => {
   console.log(`LocalPilot http://${HOST === "::1" ? "[::1]" : HOST}:${PORT}  (up to ${concurrency} tasks at once)`);
-  console.log(`Model: ${probe.name}${probe.configured ? "" : provider === "proxy" ? "  (WARNING: LP_PROXY_URL / LP_PROXY_KEY missing)" : "  (UYARI: CF_ACCOUNT_ID / CF_API_TOKEN yok — .env dosyasını doldur)"}`);
+  console.log(`Backup model: ${probe.backupName ?? "off"}`);
+console.log(`Model: ${probe.name}${probe.configured ? "" : provider === "proxy" ? "  (WARNING: LP_PROXY_URL / LP_PROXY_KEY missing)" : "  (UYARI: CF_ACCOUNT_ID / CF_API_TOKEN yok — .env dosyasını doldur)"}`);
+console.log(`Backup model: ${probe.backupName ?? "off"}`);
   console.log(`Çalışma alanları: ${workspacesDir}`);
   if (recovered) console.log(`Yeniden başlatma: ${recovered} yarım görev güvenli duruma alındı.`);
 });

@@ -40,7 +40,7 @@ const PLAN_INSTRUCTIONS = `First, make a short plan. Reply with JSON:
 Use 2 to 8 steps.`;
 
 const ACT_INSTRUCTIONS = `Now execute the plan one tool call at a time. Each reply must be JSON:
-{"thought":"one short sentence","tool":"<tool name>","args":{...}}
+{"step":"<plan step id this call belongs to, e.g. S2>","thought":"one short sentence","tool":"<tool name>","args":{...}}
 Call finish when done or when you cannot continue.`;
 
 export class Agent extends EventEmitter {
@@ -233,12 +233,18 @@ export class Agent extends EventEmitter {
       if (cur.tool_calls >= LIMITS.maxToolCalls) throw new Error(msg(t.lang, "budgetTool", LIMITS.maxToolCalls));
       if (cur.active_ms + (Date.now() - segmentStart) > LIMITS.taskTimeoutMs) throw new Error(msg(t.lang, "budgetTime", Math.round(LIMITS.taskTimeoutMs / 1000)));
     };
-    const ask = async (convo) => {
+    let lastModel = null;
+    const ask = async (convo, preferBackup = false) => {
       budget();
       const cur = this.db.getTask(id);
       const sent = compactConversation(convo);
-      const r = await model.chat(sent, { signal });
+      const r = await model.chat(sent, { signal, preferBackup });
       if (signal.aborted) throw new Abort();
+      lastModel = r.model ?? null;
+      if (r.model) {
+        this.db.updateTask(id, { fallback_calls: this.db.getTask(id).fallback_calls + 1 });
+        this.say(id, "system", msg(t.lang, "fallback", r.model.replace(/^workersai:@cf\//, ""), String(r.fallbackReason).slice(0, 160)));
+      }
       // Real token counts when the provider reports them; otherwise a ~4 chars/token estimate.
       const tin = r.usage?.prompt_tokens ?? Math.ceil(chars(sent) / 4);
       const tout = r.usage?.completion_tokens ?? Math.ceil(String(r.content).length / 4);
@@ -253,7 +259,8 @@ export class Agent extends EventEmitter {
     // Ask, parse JSON, give the model one chance to fix invalid output.
     const askJson = async (convo, validate) => {
       for (let attempt = 0; attempt < 2; attempt++) {
-        const content = await ask(convo);
+        // A second attempt after an unusable reply goes to the backup model, if there is one.
+        const content = await ask(convo, attempt > 0);
         convo.push({ role: "assistant", content });
         try {
           const obj = extractJson(content);
@@ -318,8 +325,9 @@ export class Agent extends EventEmitter {
 
         const cur = this.db.getTask(id);
         this.db.updateTask(id, { tool_calls: cur.tool_calls + 1 });
-        const stepId = this.db.addStep(id, action.tool, args);
-        this.emitEvent(id, "step_start", { step_id: stepId, tool: action.tool, args: summarizeArgs(args) });
+        const planStep = pickPlanStep(JSON.parse(this.db.getTask(id).plan_json || "null"), this.db.steps(id), action);
+        const stepId = this.db.addStep(id, action.tool, args, { planStep, model: lastModel });
+        this.emitEvent(id, "step_start", { step_id: stepId, tool: action.tool, plan_step: planStep, args: summarizeArgs(args) });
         const t0 = Date.now();
         let obs;
         try {
@@ -452,6 +460,20 @@ function briefResult(tool, r) {
   if (tool === "csv_summary") return `${r.rows} rows, ${r.columns.length} columns${r.grouped ? `, ${r.grouped.groups.length} groups` : ""}`;
   if (tool === "run_tests") return `${r.passed ? "passed" : "failed"} (exit ${r.exit_code})`;
   return "";
+}
+
+// Which plan step a tool call belongs to. Use the model's "step" field when it names a real
+// step; otherwise the next plan step (from the current one on) that uses this tool; otherwise
+// stay on the current step. Never moves backwards on a guess.
+export function pickPlanStep(plan, steps, action) {
+  const ids = plan?.plan?.map((p) => p.id) ?? [];
+  if (!ids.length) return null;
+  if (typeof action.step === "string" && ids.includes(action.step.trim())) return action.step.trim();
+  const last = [...steps].reverse().find((s) => s.plan_step)?.plan_step;
+  const from = Math.max(0, ids.indexOf(last));
+  const hit = plan.plan.findIndex((p, i) => i >= from && p.tool === action.tool);
+  if (hit >= 0) return ids[hit];
+  return last ?? ids[0];
 }
 
 export function buildReport({ t, plan, steps, approvals, checks, claimed, verified, summary, cfg }) {

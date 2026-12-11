@@ -72,6 +72,10 @@ src/server.js ── src/agent.js  (queue · plan → execute → verify → rep
 ```
 Task states: `queued → planning → running ⇄ awaiting_approval → succeeded | failed | cancelled`. Up to three tasks execute at once (`LP_CONCURRENCY`, default 3); more wait in a queue. Each task has its own copy of the workspace and its own conversation, so parallel tasks cannot see or change each other's files. A task waiting for your approval does not hold a slot. If the model proxy's per-minute limit is hit, the call waits and retries; the daily cap is reported at once.
 
+**Live plan progress.** Every tool call is tagged with the plan step it belongs to (the model names it; if it does not, LocalPilot infers it from the tool and never moves backwards on a guess). The plan strip on the task page marks steps as done, working now, waiting for you, or not started.
+
+**Backup model.** If the main model (Llama 3.3 70B) errors, or its reply cannot be parsed even after one correction request, that call goes to a backup model (Mistral Small 3.1 24B) and the task carries on. The switch is shown in the task timeline and counted per task. Cancellation and the shared daily quota are not retried. Set `LP_FALLBACK_MODEL=off` to disable it.
+
 ## Public live demo (how it is isolated)
 The hosted demo runs the same code in a Docker container on Render (free tier) with `LP_PUBLIC=1`. It sleeps when idle, so the first load can take about a minute:
 - Every browser gets an anonymous session cookie and only sees its own tasks. Approvals and cancels are checked against the owner.

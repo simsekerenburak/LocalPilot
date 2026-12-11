@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   tokens_out INTEGER NOT NULL DEFAULT 0,
   ctx_full_chars INTEGER NOT NULL DEFAULT 0,   -- conversation size before compaction (summed over calls)
   ctx_sent_chars INTEGER NOT NULL DEFAULT 0,   -- what was actually sent
-  usage_estimated INTEGER NOT NULL DEFAULT 0,  -- 1 if the provider gave no token counts  -- time spent planning/running (not waiting for approval)
+  usage_estimated INTEGER NOT NULL DEFAULT 0,  -- 1 if the provider gave no token counts
+  fallback_calls INTEGER NOT NULL DEFAULT 0,   -- model calls answered by the backup model  -- time spent planning/running (not waiting for approval)
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   finished_at TEXT
@@ -47,6 +48,8 @@ CREATE TABLE IF NOT EXISTS steps (
   result_json TEXT,
   error TEXT,
   duration_ms INTEGER,
+  plan_step TEXT,                  -- which plan step (S1, S2...) this tool call belongs to
+  model TEXT,                      -- set when a backup model produced this action
   created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS approvals (
@@ -97,7 +100,9 @@ export function openDb(file) {
     db.exec("ALTER TABLE approvals ADD COLUMN comment TEXT");
   }
   const cols = new Set(db.prepare("PRAGMA table_info(tasks)").all().map((c) => c.name));
-  for (const c of ["tokens_in", "tokens_out", "ctx_full_chars", "ctx_sent_chars", "usage_estimated"]) {
+  const stepCols = new Set(db.prepare("PRAGMA table_info(steps)").all().map((c) => c.name));
+  for (const c of ["plan_step", "model"]) if (!stepCols.has(c)) db.exec(`ALTER TABLE steps ADD COLUMN ${c} TEXT`);
+  for (const c of ["tokens_in", "tokens_out", "ctx_full_chars", "ctx_sent_chars", "usage_estimated", "fallback_calls"]) {
     if (!cols.has(c)) db.exec(`ALTER TABLE tasks ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
   }
   if (!db.prepare("PRAGMA table_info(tasks)").all().some((c) => c.name === "owner")) {
@@ -145,10 +150,10 @@ function wrap(db) {
     addMessage: (task_id, role, content) =>
       Number(run("INSERT INTO messages (task_id,role,content,created_at) VALUES (?,?,?,?)", task_id, role, content, now()).lastInsertRowid),
     messages: (task_id) => all("SELECT * FROM messages WHERE task_id=? ORDER BY id", task_id),
-    addStep(task_id, tool, args) {
+    addStep(task_id, tool, args, { planStep = null, model = null } = {}) {
       const seq = (one("SELECT COUNT(*) AS n FROM steps WHERE task_id=?", task_id).n) + 1;
-      return Number(run("INSERT INTO steps (task_id,seq,tool,args_json,status,created_at) VALUES (?,?,?,?,?,?)",
-        task_id, seq, tool, JSON.stringify(args ?? {}), "pending", now()).lastInsertRowid);
+      return Number(run("INSERT INTO steps (task_id,seq,tool,args_json,status,plan_step,model,created_at) VALUES (?,?,?,?,?,?,?,?)",
+        task_id, seq, tool, JSON.stringify(args ?? {}), "pending", planStep, model, now()).lastInsertRowid);
     },
     finishStep: (id, status, result, error, duration_ms) =>
       run("UPDATE steps SET status=?, result_json=?, error=?, duration_ms=? WHERE id=?",

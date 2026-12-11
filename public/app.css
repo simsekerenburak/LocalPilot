@@ -223,6 +223,20 @@ nav a .ic { opacity: .75; } nav a.active .ic { opacity: 1; color: var(--route); 
 .planroute li::before { content: counter(wp); font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
 .planroute .r-read .ic { color: var(--route); } .planroute .r-exec .ic { color: var(--clear); } .planroute .r-write .ic { color: var(--amber); }
 .planroute .r-write { border-color: color-mix(in srgb, var(--amber) 40%, var(--line)); }
+/* live progress */
+.planroute li { transition: background .25s, border-color .25s, opacity .25s; }
+.planroute li em { font-style: normal; font-size: 11px; color: var(--on-accent); background: var(--route); border-radius: 999px; padding: 1px 7px; margin-left: 2px; white-space: nowrap; }
+.planroute li.st-todo, .planroute li.st-skipped { opacity: .55; }
+.planroute li.st-skipped span { text-decoration: line-through; }
+.planroute li.st-done { background: color-mix(in srgb, var(--clear) 14%, var(--panel2)); border-color: color-mix(in srgb, var(--clear) 55%, var(--line)); }
+.planroute li.st-done .ic { color: var(--clear); }
+.planroute li.st-active { border-color: var(--route); box-shadow: 0 0 0 3px color-mix(in srgb, var(--route) 22%, transparent); animation: lp-pulse 1.6s ease-in-out infinite; }
+.planroute li.st-waiting { border-color: var(--amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 22%, transparent); }
+.planroute li.st-waiting em { background: var(--amber); }
+.planroute li.st-tried { border-style: dashed; }
+@keyframes lp-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--route) 8%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .planroute li.st-active { animation: none; } }
+.wp.swap .dot { border-color: var(--route); color: var(--route); }
 
 /* timeline icons */
 .wp.has-ic::after { display: none; }

@@ -29,6 +29,7 @@ const M = {
     tr: (r) => `Testler: ${r.passed ? "GEÇTİ" : "BAŞARISIZ"} (çıkış kodu ${r.exit_code}${r.tests_total != null ? `, ${r.tests_passed}/${r.tests_total}` : ""}${r.timed_out ? ", zaman aşımı" : ""})`,
     en: (r) => `Tests: ${r.passed ? "PASSED" : "FAILED"} (exit code ${r.exit_code}${r.tests_total != null ? `, ${r.tests_passed}/${r.tests_total}` : ""}${r.timed_out ? ", timed out" : ""})`,
   },
+  fallback: { tr: (m, why) => `⇄ Ana model kullanılamadı (${why}); bu adımı yedek model ${m} yanıtladı.`, en: (m, why) => `⇄ Main model unavailable (${why}); the backup model ${m} answered this step.` },
   keepGoing: { tr: (f, n) => `↻ Testler hâlâ başarısız (${f}/${n}); ajan devam etmesi için geri gönderildi.`, en: (f, n) => `↻ Tests still failing (${f}/${n}); sent the agent back to keep working.` },
   blocked: { tr: (tool, e) => `⛔ Engellendi — ${tool}: ${e}`, en: (tool, e) => `⛔ Blocked — ${tool}: ${e}` },
   checkTests: { tr: "Son kod değişikliğinden sonra testler çalıştırıldı ve geçti", en: "Tests ran after the last code change and passed" },
