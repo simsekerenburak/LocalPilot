@@ -1,5 +1,6 @@
 // LocalPilot UI — no framework, no build step.
 import { STRINGS, initialLang } from "/i18n.js";
+import { ic, TOOL_ICON, WS_ICON } from "/icons.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const app = $("#app");
@@ -31,8 +32,8 @@ $("#langBtn").onclick = () => { lang = lang === "tr" ? "en" : "tr"; S = STRINGS[
 function applyChrome() {
   document.documentElement.lang = lang;
   $("#tagline").textContent = S.tagline;
-  for (const [k, key] of [["dashboard", "navDashboard"], ["tasks", "navTasks"], ["history", "navHistory"], ["settings", "navSettings"]]) $(`[data-nav="${k}"]`).textContent = S[key];
-  $("#navApprovalsLabel").textContent = S.navApprovals;
+  document.querySelectorAll("[data-label]").forEach((el) => (el.textContent = S[el.dataset.label]));
+  document.querySelectorAll("i[data-ic]").forEach((el) => (el.outerHTML = ic(el.dataset.ic, 18)));
   $("#themeBtn").textContent = S.theme;
   $("#langBtn").textContent = S.lang;
   refreshHealth();
@@ -100,13 +101,20 @@ async function renderDashboard() {
   if (!ws.some((w) => w.id === draft.workspace)) draft.workspace = ws[0]?.id;
   const active = tasks.filter((t) => ["queued", "planning", "running", "awaiting_approval"].includes(t.status));
   app.innerHTML = `
-    <h1>${S.dashTitle}</h1>${modelBanner()}
+    ${modelBanner()}
+    <section class="hero">
+      <div class="hero-text"><h1>${S.dashTitle}</h1><p>${S.heroSub}</p></div>
+      <ol class="flow" aria-label="${esc(S.heroSub)}">
+        ${[["plan", ""], ["read", ""], ["diff", ""], ["approve", "you"], ["test", ""], ["verify", "end"]].map(([k, cls], i) =>
+          `<li class="node ${cls}"><span class="disc">${ic(k, 22)}</span><span class="lbl">${S.flow[i]}</span></li>`).join("")}
+      </ol>
+    </section>
     <div class="launch">
       <div class="card">
         <h2>${S.newTask}</h2>
         <div class="ws-grid" role="group" aria-label="${esc(S.workspace)}">
           ${ws.map((w) => `<button class="ws" data-ws="${esc(w.id)}" aria-pressed="${w.id === draft.workspace}">
-            <b>${esc(w.name)}</b><span>${esc(w.description)}</span>${w.has_tests ? `<em class="tag">${S.hasTests}</em>` : ""}</button>`).join("")}
+            <span class="wsic">${ic(WS_ICON[w.id] || "code", 20)}</span><b>${esc(w.name)}</b><span>${esc(w.description)}</span>${w.has_tests ? `<em class="tag">${S.hasTests}</em>` : ""}</button>`).join("")}
         </div>
         <select id="ws" hidden>${ws.map((w) => `<option value="${esc(w.id)}" ${w.id === draft.workspace ? "selected" : ""}>${esc(w.name)}</option>`).join("")}</select>
         <textarea id="prompt" placeholder="${esc(S.promptPh)}" aria-label="${esc(S.promptPh)}">${esc(draft.prompt)}</textarea>
@@ -123,7 +131,7 @@ async function renderDashboard() {
           <div class="gauge"><b>${n("failed", "cancelled")}</b><span>${S.failedCancelled}</span></div>
           <div class="gauge stop"><b>${stats.blocked || 0}</b><span>${S.blocked}</span></div>
         </div>
-        <ul class="how">${S.how.map((h) => `<li>${h}</li>`).join("")}</ul>
+        <div class="guards"><h2>${S.guardsTitle}</h2>${S.guards.map(([k, t]) => `<div class="guard">${ic(k, 18)}<span>${t}</span></div>`).join("")}</div>
       </div>
     </div>
     ${active.length ? `<h2>${S.activeTasks}</h2><div class="card list">${active.map((t) => taskItem(t)).join("")}</div>` : ""}
@@ -183,6 +191,7 @@ async function renderTasks(id) {
   };
 }
 
+const WP_ICON = { pass: "verify", fail: "test", blocked: "stop", ok: "approve", rej: "approve" };
 function wpClass(m) {
   const c = m.content;
   if (m.role === "user") return "user";
@@ -221,13 +230,14 @@ function taskDetail({ task, messages, steps, approvals, artifacts }) {
       </div>
       <div class="meta"><span>${S.workspace}: <code>${esc(task.workspace)}</code></span><span>${S.model}: <code>${esc(task.model.replace(/^workersai:@cf\//, ""))}</code></span><span>${S.calls(task)}</span><span>${fmtTime(task.created_at)}</span></div>
       ${task.error ? `<div class="banner" style="margin:12px 0 0">${esc(task.error)}</div>` : ""}
+      ${plan ? `<ol class="planroute">${plan.plan.map((p) => `<li class="r-${esc(p.risk)}" title="${esc(p.goal)}">${ic(TOOL_ICON[p.tool] || "plan", 15)}<span>${esc(p.goal)}</span></li>`).join("")}</ol>` : ""}
       ${testRuns(steps)}
     </div>
     ${pending.map(approvalCard).join("")}
     <div class="card">
       <h2>${S.chat}</h2>
       <div class="route">
-        ${messages.filter((m, k) => !(k === 0 && m.role === "user")).map((m) => `<div class="wp ${wpClass(m)}"><div class="txt">${esc(m.content)}</div></div>`).join("")}
+        ${messages.filter((m, k) => !(k === 0 && m.role === "user")).map((m) => { const c = wpClass(m); const icn = WP_ICON[c.split(" ")[1]]; return `<div class="wp ${c}${icn ? " has-ic" : ""}">${icn ? `<span class="dot">${ic(icn, 13)}</span>` : ""}<div class="txt">${esc(icn ? m.content.replace(/^[✔✖⛔↻]\s*/u, "") : m.content)}</div></div>`; }).join("")}
         ${live && task.status !== "awaiting_approval" ? `<div class="wp agent live"><div class="txt">${S.st[task.status]}…</div></div>` : ""}
       </div>
     </div>

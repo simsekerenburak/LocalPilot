@@ -1,9 +1,9 @@
 // UI strings. Language: saved choice, else the browser language.
 export const STRINGS = {
   en: {
-    dashTitle: "What should the agent do?", passedLow: "passed", failedLow: "failing", hasTests: "has tests", model: "Model", changes: "Reviewed changes",
+    dashTitle: "What should the agent do?", heroSub: "LocalPilot plans, works on a sandboxed copy, asks before every change, and proves the result with real tests.", flow: ["Plan", "Read code", "Propose diff", "Your approval", "Run tests", "Verified"], passedLow: "passed", failedLow: "failing", hasTests: "has tests", model: "Model", changes: "Reviewed changes",
     calls: (t) => `${t.model_calls} model calls · ${t.tool_calls} tool calls`,
-    how: ["It plans first, then works on a sandboxed copy of the workspace.", "Every file change waits for your approval as an exact diff.", "Success is decided by real test output, not by the model."],
+    guardsTitle: "Guardrails", guards: [["stop", "No shell, delete or network tools"], ["approve", "Secret files and paths outside the workspace are blocked"], ["test", "Only the test command you configured can run"], ["history", "Budgets, timeouts and a full audit trail"]],
     tagline: "local task agent", navDashboard: "Dashboard", navTasks: "Tasks", navApprovals: "Approvals", navHistory: "History & outputs", navSettings: "Settings",
     theme: "☀︎ / ☾", lang: "Türkçe", liveOpen: "live updates: on", liveRetry: "live updates: reconnecting", noServer: "server unreachable",
     st: { queued: "queued", planning: "planning", running: "running", awaiting_approval: "awaiting approval", succeeded: "succeeded", failed: "failed", cancelled: "cancelled" },
@@ -42,9 +42,9 @@ export const STRINGS = {
     },
   },
   tr: {
-    dashTitle: "Ajan ne yapsın?", passedLow: "geçti", failedLow: "başarısız", hasTests: "testli", model: "Model", changes: "İncelenen değişiklikler",
+    dashTitle: "Ajan ne yapsın?", heroSub: "LocalPilot plan yapar, izole bir kopyada çalışır, her değişiklikten önce sorar ve sonucu gerçek testlerle kanıtlar.", flow: ["Plan", "Kodu oku", "Diff öner", "Senin onayın", "Testleri çalıştır", "Doğrulandı"], passedLow: "geçti", failedLow: "başarısız", hasTests: "testli", model: "Model", changes: "İncelenen değişiklikler",
     calls: (t) => `${t.model_calls} model çağrısı · ${t.tool_calls} araç çağrısı`,
-    how: ["Önce plan yapar, sonra çalışma alanının izole bir kopyasında çalışır.", "Her dosya değişikliği, tam diff olarak senin onayını bekler.", "Başarıya modelin sözü değil, gerçek test çıktısı karar verir."],
+    guardsTitle: "Güvenlik sınırları", guards: [["stop", "Kabuk, silme ve ağ araçları yok"], ["approve", "Gizli dosyalar ve çalışma alanı dışı yollar engellenir"], ["test", "Yalnızca senin tanımladığın test komutu çalışır"], ["history", "Bütçe, zaman sınırı ve eksiksiz kayıt"]],
     tagline: "yerel görev ajanı", navDashboard: "Panel", navTasks: "Görevler", navApprovals: "Onaylar", navHistory: "Geçmiş ve çıktılar", navSettings: "Ayarlar",
     theme: "☀︎ / ☾", lang: "English", liveOpen: "canlı bağlantı: açık", liveRetry: "canlı bağlantı: yeniden deneniyor", noServer: "sunucuya ulaşılamıyor",
     st: { queued: "sırada", planning: "planlıyor", running: "çalışıyor", awaiting_approval: "onay bekliyor", succeeded: "başarılı", failed: "başarısız", cancelled: "iptal" },
