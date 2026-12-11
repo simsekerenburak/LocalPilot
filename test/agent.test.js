@@ -64,7 +64,7 @@ test("scenario 2: CSV analysis -> report proposal -> approved -> succeeded", asy
 
 test("rejected approval: file unchanged and task is not reported as success", async () => {
   const { agent, db } = makeAgent([
-    plan(), act("propose_edit", FIX), act("finish", { summary: "done", success: true }),
+    plan(), act("read_file", { path: "stats.py" }), act("propose_edit", FIX), act("finish", { summary: "done", success: true }),
   ]);
   const id = agent.createTask({ prompt: "fix", workspace: "pycalc" });
   await settle(agent);
@@ -80,7 +80,7 @@ test("rejected approval: file unchanged and task is not reported as success", as
 
 test("verification: claiming success without re-running tests after the edit fails", async () => {
   const { agent, db } = makeAgent([
-    plan(), act("propose_edit", FIX), act("finish", { summary: "fixed!", success: true }),
+    plan(), act("read_file", { path: "stats.py" }), act("propose_edit", FIX), act("finish", { summary: "fixed!", success: true }),
   ]);
   const id = agent.createTask({ prompt: "fix", workspace: "pycalc" });
   await settle(agent);
@@ -137,7 +137,7 @@ test("model/network error is reported, not hidden", async () => {
 });
 
 test("cancel while awaiting approval expires the approval", async () => {
-  const { agent, db } = makeAgent([plan(), act("propose_edit", FIX)]);
+  const { agent, db } = makeAgent([plan(), act("read_file", { path: "stats.py" }), act("propose_edit", FIX)]);
   const id = agent.createTask({ prompt: "fix", workspace: "pycalc" });
   await settle(agent);
   agent.cancel(id);
@@ -153,7 +153,7 @@ test("unknown workspace is rejected", () => {
 });
 
 test("restart: running task -> failed (not replayed); awaiting approval survives and resumes", async () => {
-  const { agent, db, dataDir } = makeAgent([plan(), act("propose_edit", FIX)]);
+  const { agent, db, dataDir } = makeAgent([plan(), act("read_file", { path: "stats.py" }), act("propose_edit", FIX)]);
   const waiting = agent.createTask({ prompt: "fix", workspace: "pycalc" });
   await settle(agent);
   // Simulate a crash in the middle of another task
@@ -174,4 +174,20 @@ test("restart: running task -> failed (not replayed); awaiting approval survives
   agent2.decide(db2.approvals(waiting)[0].id, true);
   await settle(agent2);
   assert.equal(db2.getTask(waiting).status, "succeeded", db2.getTask(waiting).error);
+});
+
+test("read-before-edit: proposing a change to an unread file is refused, reading first works", async () => {
+  const { agent, db } = makeAgent([
+    plan(),
+    act("propose_edit", { ...FIX, find: "values.sort()" }),   // guessed content, file not read
+    act("read_file", { path: "stats.py" }),
+    act("propose_edit", FIX),
+  ]);
+  const id = agent.createTask({ prompt: "fix", workspace: "pycalc" });
+  await settle(agent);
+  const steps = db.steps(id);
+  assert.equal(steps[0].status, "error");
+  assert.match(steps[0].error, /Önce read_file/);
+  assert.equal(db.getTask(id).status, "awaiting_approval");
+  assert.equal(db.approvals(id).length, 1);
 });

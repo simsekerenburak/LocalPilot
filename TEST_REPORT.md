@@ -4,7 +4,7 @@ All numbers here come from real runs. Sections marked **PENDING** have not been 
 
 ## 1. Automated tests (`npm test`)
 - **Environment:** Linux, Node v22.23.5, Python 3. Date: 11 Dec 2026.
-- **Result:** 32 / 32 passed, 0 failed, 0 skipped. Duration 1.28 s.
+- **Result (latest):** 34 / 34 passed. Earlier run: 32 / 32 passed, 0 failed, 0 skipped. Duration 1.28 s.
 - These tests use the scripted **test adapter**, which is not an AI model. They check the orchestrator, policy, tools and API. They do not measure model quality.
 
 | Area | Test | Expected | Actual |
@@ -65,5 +65,5 @@ Result: 4 / 4 tasks reached `succeeded`. Both pycalc runs produced the correct o
 
 ## Known failures / open issues
 - Report content is not verified (see sales-csv run 2).
-- The model sometimes proposes edits before reading the file. The exact-match rule catches it, but at the cost of extra calls.
+- The model sometimes proposed edits before reading the file. **Fixed on 11 Dec:** a read-before-edit rule now refuses such proposals immediately (test: `read-before-edit…`). The fix has not been re-measured with the real model yet.
 - 2 runs per scenario is too few for a success rate.

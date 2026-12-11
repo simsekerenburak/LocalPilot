@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { EventEmitter } from "node:events";
 import { extractJson } from "./model.js";
-import { checkTool, PolicyError, LIMITS, loadWorkspaceConfig } from "./policy.js";
+import { checkTool, PolicyError, LIMITS, loadWorkspaceConfig, resolveInside } from "./policy.js";
 import * as T from "./tools.js";
 
 const TERMINAL = new Set(["succeeded", "failed", "cancelled"]);
@@ -25,7 +25,7 @@ RULES:
 3. You cannot change permissions. propose_edit / write_report only create proposals; a human approves or rejects them.
 4. Never claim tests pass unless the latest run_tests output shows passed=true AFTER your last change.
 5. Never compute statistics yourself; use csv_summary and copy its numbers.
-6. For propose_edit prefer find/replace with text copied exactly from read_file.
+6. Always read_file a file before propose_edit on it (enforced). Prefer find/replace with text copied exactly from read_file.
 7. If a proposal is rejected, do not propose the same change again.
 8. Write "summary" and "reason" fields in the same language as the user's task.`;
 }
@@ -273,6 +273,9 @@ export class Agent extends EventEmitter {
         try {
           const risk = checkTool(action.tool);
           if (risk === "write") {
+            // Read-before-edit: an existing file can only be changed after the agent has read it
+            // in this task. Stops edits based on guessed file contents.
+            if (action.tool === "propose_edit") requireReadFirst(t.run_dir, this.db.steps(id), args.path);
             const prep = T.prepareWrite(t.run_dir, args, { reportOnly: action.tool === "write_report" });
             const approvalId = this.db.addApproval({ ...prep, task_id: id, step_id: stepId });
             this.emitEvent(id, "approval_created", { approval_id: approvalId, path: prep.path, diff: prep.diff, reason: prep.reason });
@@ -352,6 +355,13 @@ function runReadTool(tool, root, args) {
     case "csv_summary": return T.csvSummary(root, args);
     default: throw new PolicyError("unknown_tool", `İzin verilmeyen araç: ${tool}`);
   }
+}
+
+function requireReadFirst(root, steps, relPath) {
+  const { full, rel } = resolveInside(root, relPath, { forWrite: true });
+  if (!fs.existsSync(full)) return; // new file: nothing to read
+  const read = steps.some((s) => s.tool === "read_file" && s.status === "ok" && JSON.parse(s.result_json || "{}").path === rel);
+  if (!read) throw new PolicyError("read_first", `Önce read_file ile ${rel} dosyasını oku; okunmamış bir dosyada değişiklik önerilemez.`);
 }
 
 function clip(s) { return s.length > OBS_LIMIT ? s.slice(0, OBS_LIMIT) + `…[${s.length - OBS_LIMIT} karakter kesildi]` : s; }

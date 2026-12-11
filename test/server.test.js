@@ -19,7 +19,7 @@ function request(port, { method = "GET", path: p, host = `127.0.0.1:${port}`, or
 }
 
 test("API: localhost only, cross-origin writes refused, task lifecycle over HTTP", async () => {
-  const { agent, db } = makeAgent([plan(), act("propose_edit", { path: "README.md", new_content: "x\n", reason: "r" })]);
+  const { agent, db } = makeAgent([plan(), act("read_file", { path: "README.md" }), act("propose_edit", { path: "README.md", new_content: "x\n", reason: "r" })]);
   const server = createServer({ agent, db, publicDir: path.join(ROOT, "public"), modelInfo: () => ({ model: "scripted-test-adapter", real_model: false }) });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const port = server.address().port;

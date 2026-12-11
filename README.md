@@ -21,6 +21,7 @@ Built for **FRONTIER//26 — SHIP track**. It grew out of the PC agent of my per
 | Arbitrary shell | There is no shell tool. `run_tests` only runs the command fixed in `localpilot.json`, which must start with `{python}` or `{node}`. It uses `shell:false`, a timeout and an output cap |
 | Delete / network / install / git push | No such tools exist |
 | Prompt injection in files | File contents and tool output go back to the model as untrusted data. Policy is enforced in code whatever the model asks for |
+| Edits based on guessed content | An existing file can only be changed after the agent has read it in the same task (read-before-edit). `find` text must match exactly once |
 | Runaway agent | Per-task budgets for model calls, tool calls and active time. Four consecutive tool errors stop the task |
 | Exposure to the internet | Server binds to `127.0.0.1` only and rejects non-localhost `Host`/`Origin` (DNS-rebinding / CSRF guard) |
 | Real user data | Each task works on a fresh copy (`data/runs/task-N`). The demo workspaces are synthetic |
