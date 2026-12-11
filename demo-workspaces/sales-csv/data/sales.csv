@@ -1,0 +1,49 @@
+date,region,product,units,unit_price,amount
+2026-09-01,Ege,Röle modülü,14,85.5,1197.0
+2026-09-08,Karadeniz,Sensör kiti,5,240.0,1200.0
+2026-09-15,İç Anadolu,Sensör kiti,20,240.0,4800.0
+2026-09-22,Karadeniz,Röle modülü,14,85.5,1197.0
+2026-09-01,Ege,Kablo seti,7,32.0,224.0
+2026-09-08,Marmara,Röle modülü,5,85.5,427.5
+2026-09-15,Ege,Röle modülü,20,85.5,1710.0
+2026-09-22,İç Anadolu,Kablo seti,12,32.0,
+2026-09-01,Ege,Sensör kiti,1,240.0,240.0
+2026-09-08,Akdeniz,Sensör kiti,17,240.0,4080.0
+2026-09-15,Marmara,Sensör kiti,15,240.0,3600.0
+2026-09-22,Karadeniz,Geliştirme kartı,11,410.0,4510.0
+2026-09-01,İç Anadolu,Kablo seti,7,32.0,224.0
+2026-09-08,Marmara,Geliştirme kartı,7,410.0,2870.0
+2026-09-15,Karadeniz,Kablo seti,14,32.0,448.0
+2026-09-22,Karadeniz,Röle modülü,2,85.5,171.0
+2026-10-01,Marmara,Sensör kiti,5,240.0,1200.0
+2026-10-08,Karadeniz,Sensör kiti,2,240.0,480.0
+2026-10-15,İç Anadolu,Röle modülü,12,85.5,1026.0
+2026-10-22,Karadeniz,Sensör kiti,18,240.0,4320.0
+2026-10-01,Akdeniz,Sensör kiti,14,240.0,3360.0
+2026-10-08,Marmara,Kablo seti,15,32.0,480.0
+2026-10-15,Karadeniz,Sensör kiti,2,240.0,480.0
+2026-10-22,Akdeniz,Sensör kiti,8,240.0,1920.0
+2026-10-01,Marmara,Röle modülü,9,85.5,769.5
+2026-10-08,Akdeniz,Kablo seti,12,32.0,384.0
+2026-10-15,Karadeniz,Kablo seti,20,32.0,640.0
+2026-10-22,İç Anadolu,Sensör kiti,2,240.0,480.0
+2026-10-01,Ege,Sensör kiti,17,240.0,4080.0
+2026-10-08,Marmara,Kablo seti,2,32.0,64.0
+2026-10-15,Karadeniz,Röle modülü,20,85.5,
+2026-10-22,Marmara,Sensör kiti,14,240.0,3360.0
+2026-11-01,Marmara,Geliştirme kartı,14,410.0,5740.0
+2026-11-08,Ege,Sensör kiti,10,240.0,2400.0
+2026-11-15,Ege,Sensör kiti,3,240.0,720.0
+2026-11-22,Karadeniz,Sensör kiti,1,240.0,240.0
+2026-11-01,İç Anadolu,Sensör kiti,9,240.0,2160.0
+2026-11-08,İç Anadolu,Geliştirme kartı,18,410.0,7380.0
+2026-11-15,İç Anadolu,Sensör kiti,4,240.0,960.0
+2026-11-22,Marmara,Röle modülü,15,85.5,1282.5
+2026-11-01,Ege,Geliştirme kartı,8,410.0,3280.0
+2026-11-08,Ege,Kablo seti,13,32.0,416.0
+2026-11-15,Karadeniz,Geliştirme kartı,3,410.0,1230.0
+2026-11-22,Karadeniz,Sensör kiti,5,240.0,1200.0
+2026-11-01,Marmara,Sensör kiti,5,240.0,1200.0
+2026-11-08,İç Anadolu,Röle modülü,11,85.5,940.5
+2026-11-15,Marmara,Röle modülü,9,85.5,769.5
+2026-11-22,Akdeniz,Kablo seti,16,32.0,512.0
