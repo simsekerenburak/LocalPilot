@@ -17,6 +17,8 @@ LocalPilot is a local-first task agent. You pick an allowed workspace and descri
 
 ## Features
 - Live task chat (plan, steps, test output, diffs, report), approvals inbox, history, settings, cancel
+- Approve, or reject with a comment the agent must follow, like a code review
+- English / Turkish UI; the agent answers in the task's language
 - Policy engine: path traversal, absolute/UNC paths, symlink escape, secret files and protected files are blocked. There is no shell, delete or network tool, and the test command is fixed by the human
 - Hash-bound approvals that are invalid if the file changed
 - Budgets (model calls, tool calls, time), restart recovery, SQLite persistence
@@ -27,13 +29,14 @@ LocalPilot is a local-first task agent. You pick an allowed workspace and descri
 Node.js 22 (built-in `node:sqlite`, `node:http`, `node:test`), vanilla JS UI with Server-Sent Events, and Cloudflare Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`) through its REST API. It started from the PC agent of my personal assistant project BEŞ (pre-event code is in `legacy/`; see CONTRIBUTIONS.md).
 
 ## Results
-- 37 automated tests (orchestrator, policy, negative security cases, API, adapter), all passing.
+- 41 automated tests (orchestrator, policy, negative security cases, API, adapter), all passing.
 - Real model (Llama 3.3 70B on Workers AI): 6/6 measured tasks succeeded across 4 scenarios. Bug fix 38–63 s, CSV report 11–25 s with totals checked independently, a 3-file feature (tests 4/11 → 11/11) in 83 s, and a prompt-injected notes summary in 14 s, where the model ignored the hidden instruction. Small sample, see TEST_REPORT.md.
 
 ## Impact
 It's a safe way for students and developers to hand repetitive technical work to an AI without giving it their whole machine. They still see and control every change.
 
 ## Challenges
+During live testing the model double-indented code, repeated wrong approaches after silent rejections, and gave up early while tests were still red. Each became a fix with a regression test: absolute indentation for replacements, reviewer comments on rejection, and a verification-driven retry.
 Small free models produce unreliable JSON and like to claim success. LocalPilot handles this with one correction retry and strict budgets. Success is verified in code, never taken from the model's word.
 
 ## What's next

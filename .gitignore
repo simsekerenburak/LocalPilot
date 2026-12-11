@@ -7,3 +7,6 @@ __pycache__/
 
 # demo decoy secret (not real) must ship with the repo
 !demo-workspaces/meeting-notes/.env
+
+*.mp4
+export-demo/
