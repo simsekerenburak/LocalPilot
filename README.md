@@ -1,14 +1,3 @@
----
-title: LocalPilot
-emoji: 🧭
-colorFrom: blue
-colorTo: gray
-sdk: docker
-app_port: 7860
-pinned: false
-short_description: Local AI agent that asks before it acts (FRONTIER//26 SHIP)
----
-
 # LocalPilot — Personal AI Task Agent
 
 LocalPilot runs on your own computer. You describe a task in plain language, and it does the work through a small set of tools. Each task runs in a sandboxed copy of an allowed workspace. A file only changes after you approve the exact diff, and the agent reports success only when real tool output shows it.
@@ -84,7 +73,7 @@ src/server.js ── src/agent.js  (queue · plan → execute → verify → rep
 Task states: `queued → planning → running ⇄ awaiting_approval → succeeded | failed | cancelled`. One task executes at a time (safe single queue). Several tasks can be open and waiting.
 
 ## Public live demo (how it is isolated)
-The hosted demo runs the same code in a Docker container on Hugging Face Spaces with `LP_PUBLIC=1`:
+The hosted demo runs the same code in a Docker container on Render (free tier) with `LP_PUBLIC=1`. It sleeps when idle, so the first load can take about a minute:
 - Every browser gets an anonymous session cookie and only sees its own tasks. Approvals and cancels are checked against the owner.
 - Limits: one active task per visitor, 6 tasks per hour per visitor, a small global queue. Tasks and their sandbox copies are deleted after 2 hours.
 - State-changing requests must come from the same origin.

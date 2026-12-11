@@ -1,0 +1,16 @@
+# Render blueprint for the public LocalPilot demo (free web service, Docker).
+# Set LP_PROXY_URL and LP_PROXY_KEY in the Render dashboard (LP_PROXY_KEY as a secret).
+services:
+  - type: web
+    name: localpilot
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: LP_PORT
+        value: "10000"
+      - key: LP_PROXY_URL
+        sync: false
+      - key: LP_PROXY_KEY
+        sync: false

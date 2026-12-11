@@ -12,7 +12,7 @@ const { Agent } = await import("./src/agent.js");
 const { createModel } = await import("./src/model.js");
 const { createServer } = await import("./src/server.js");
 
-const PORT = Number(process.env.LP_PORT || 7600);
+const PORT = Number(process.env.LP_PORT || process.env.PORT || 7600);
 const PUBLIC = process.env.LP_PUBLIC === "1";
 const HOST = process.env.LP_HOST || "127.0.0.1";
 if (!PUBLIC && !["127.0.0.1", "localhost", "::1"].includes(HOST)) {
