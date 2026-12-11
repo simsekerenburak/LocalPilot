@@ -100,51 +100,63 @@ async function renderDashboard() {
   if (!ws.some((w) => w.id === draft.workspace)) draft.workspace = ws[0]?.id;
   const active = tasks.filter((t) => ["queued", "planning", "running", "awaiting_approval"].includes(t.status));
   app.innerHTML = `
-    <h1>${S.navDashboard}</h1>${modelBanner()}
-    <div class="grid5">
-      <div class="card stat"><span class="muted">${S.active}</span><b>${n("queued", "planning", "running")}</b></div>
-      <div class="card stat"><span class="muted">${S.awaiting}</span><b class="warn-t">${n("awaiting_approval")}</b></div>
-      <div class="card stat"><span class="muted">${S.succeeded}</span><b class="ok-t">${n("succeeded")}</b></div>
-      <div class="card stat"><span class="muted">${S.failedCancelled}</span><b class="bad-t">${n("failed", "cancelled")}</b></div>
-      <div class="card stat"><span class="muted">⛔ ${S.blocked}</span><b class="bad-t">${stats.blocked || 0}</b></div>
-    </div>
-    <div class="card">
-      <h2 style="margin-top:0">${S.newTask}</h2>
-      <div class="row" style="margin-bottom:8px">
-        <label>${S.workspace} <select id="ws">${ws.map((w) => `<option value="${esc(w.id)}" ${w.id === draft.workspace ? "selected" : ""}>${esc(w.name)}</option>`).join("")}</select></label>
-        <span class="muted" id="wsdesc"></span>
+    <h1>${S.dashTitle}</h1>${modelBanner()}
+    <div class="launch">
+      <div class="card">
+        <h2>${S.newTask}</h2>
+        <div class="ws-grid" role="group" aria-label="${esc(S.workspace)}">
+          ${ws.map((w) => `<button class="ws" data-ws="${esc(w.id)}" aria-pressed="${w.id === draft.workspace}">
+            <b>${esc(w.name)}</b><span>${esc(w.description)}</span>${w.has_tests ? `<em class="tag">${S.hasTests}</em>` : ""}</button>`).join("")}
+        </div>
+        <select id="ws" hidden>${ws.map((w) => `<option value="${esc(w.id)}" ${w.id === draft.workspace ? "selected" : ""}>${esc(w.name)}</option>`).join("")}</select>
+        <textarea id="prompt" placeholder="${esc(S.promptPh)}" aria-label="${esc(S.promptPh)}">${esc(draft.prompt)}</textarea>
+        <div class="composer-foot">
+          <button id="ex" class="ghost">${S.exampleBtn}</button>
+          <button class="primary" id="go">${S.start}</button>
+        </div>
+        <p class="note">${S.sandboxNote}</p>
       </div>
-      <textarea id="prompt" placeholder="${esc(S.promptPh)}">${esc(draft.prompt)}</textarea>
-      <div class="row" style="margin-top:8px; justify-content:space-between">
-        <div class="row examples"><span class="muted">${S.example}</span><button id="ex">${S.exampleBtn}</button></div>
-        <button class="primary" id="go">${S.start}</button>
+      <div>
+        <div class="gauges">
+          <div class="gauge amber"><b>${n("awaiting_approval")}</b><span>${S.awaiting}</span></div>
+          <div class="gauge clear"><b>${n("succeeded")}</b><span>${S.succeeded}</span></div>
+          <div class="gauge"><b>${n("failed", "cancelled")}</b><span>${S.failedCancelled}</span></div>
+          <div class="gauge stop"><b>${stats.blocked || 0}</b><span>${S.blocked}</span></div>
+        </div>
+        <ul class="how">${S.how.map((h) => `<li>${h}</li>`).join("")}</ul>
       </div>
-      <p class="muted" style="margin:8px 0 0">${S.sandboxNote}</p>
     </div>
-    <h2>${S.activeTasks}</h2>
-    <div class="card list">${active.length ? active.map(taskItem).join("") : `<span class="muted">${S.noActive}</span>`}</div>
+    ${active.length ? `<h2>${S.activeTasks}</h2><div class="card list">${active.map((t) => taskItem(t)).join("")}</div>` : ""}
     <h2>${S.recent}</h2>
-    <div class="card list">${tasks.slice(0, 8).map(taskItem).join("") || `<span class="muted">${S.noTasks}</span>`}</div>`;
+    <div class="card list">${tasks.slice(0, 8).map((t) => taskItem(t)).join("") || `<p class="muted" style="margin:6px 10px">${S.noTasks}</p>`}</div>`;
   const wsSel = $("#ws");
-  const showDesc = () => { const w = ws.find((x) => x.id === wsSel.value); $("#wsdesc").textContent = w ? `${w.description}${w.test_command ? ` · ${S.tests}: ${w.test_command}` : ""}` : ""; };
-  showDesc();
-  wsSel.onchange = () => { draft.workspace = wsSel.value; showDesc(); };
+  const pick = (id) => {
+    draft.workspace = wsSel.value = id;
+    document.querySelectorAll("[data-ws]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.ws === id)));
+  };
+  document.querySelectorAll("[data-ws]").forEach((b) => (b.onclick = () => pick(b.dataset.ws)));
+  wsSel.onchange = () => pick(wsSel.value);
   $("#prompt").oninput = (e) => (draft.prompt = e.target.value);
   $("#ex").onclick = () => { $("#prompt").value = draft.prompt = S.examples[wsSel.value] || ""; };
   $("#go").onclick = async () => {
     const prompt = $("#prompt").value.trim();
     if (!prompt) { $("#prompt").value = draft.prompt = S.examples[wsSel.value] || ""; $("#prompt").focus(); return; }
+    $("#go").disabled = true;
     try {
       const { id } = await api("/api/tasks", { method: "POST", body: { prompt, workspace: wsSel.value } });
       draft.prompt = "";
       location.hash = `#/tasks/${id}`;
-    } catch (e) { toast(e.message); }
+    } catch (e) { toast(e.message); $("#go").disabled = false; }
   };
   bindTaskItems();
 }
-const taskItem = (t, selId) => `<div class="item ${t.id === selId ? "sel" : ""}" data-task="${t.id}"><span>#${t.id} ${esc(t.title)} <span class="muted">· ${esc(t.workspace)}</span></span>${statusPill(t.status)}</div>`;
+const taskItem = (t, selId) => `<div class="item ${t.id === selId ? "sel" : ""}" data-task="${t.id}" tabindex="0" role="link">
+  <div><div class="t">${esc(t.title)}</div><div class="w">#${t.id} · ${esc(t.workspace)}</div></div>${statusPill(t.status)}</div>`;
 function bindTaskItems() {
-  document.querySelectorAll("[data-task]").forEach((el) => (el.onclick = () => (location.hash = `#/tasks/${el.dataset.task}`)));
+  document.querySelectorAll("[data-task]").forEach((el) => {
+    el.onclick = () => (location.hash = `#/tasks/${el.dataset.task}`);
+    el.onkeydown = (e) => { if (e.key === "Enter") el.onclick(); };
+  });
 }
 
 // ---------- task detail (chat) ----------
@@ -165,60 +177,86 @@ async function renderTasks(id) {
   bindTaskItems();
   bindApprovalButtons();
   const cancel = $("#cancelBtn");
-  if (cancel) cancel.onclick = async () => { if (confirm(S.cancelConfirm)) await api(`/api/tasks/${id}/cancel`, { method: "POST" }).catch((e) => toast(e.message)); };
+  if (cancel) cancel.onclick = async () => {
+    if (!cancel.dataset.armed) { cancel.dataset.armed = "1"; cancel.textContent = S.cancelConfirm; setTimeout(() => { delete cancel.dataset.armed; cancel.textContent = S.cancel; }, 4000); return; }
+    await api(`/api/tasks/${id}/cancel`, { method: "POST" }).catch((e) => toast(e.message));
+  };
 }
 
-function msgClass(m) {
-  if (m.role === "system" && m.content.startsWith("⛔")) return "system blocked";
-  return m.role;
+function wpClass(m) {
+  const c = m.content;
+  if (m.role === "user") return "user";
+  if (m.role === "agent") return "agent";
+  if (c.startsWith("⛔")) return "system blocked";
+  if (/^(Tests|Testler): (PASSED|GEÇTİ)/.test(c)) return "system pass";
+  if (/^(Tests|Testler): /.test(c)) return "system fail";
+  if (c.startsWith("✔")) return "system ok";
+  if (c.startsWith("✖") || c.startsWith("↻")) return "system rej";
+  return "system";
 }
+
+// The loud element: one segmented strip per test run (green = passed, red = failed).
+function testRuns(steps) {
+  const runs = steps.filter((s) => s.tool === "run_tests" && s.result && s.result.tests_total != null);
+  if (!runs.length) return "";
+  const strip = (r, last) => {
+    const t = r.result, total = Math.min(t.tests_total, 40);
+    const segs = Array.from({ length: total }, (_, k) => `<i class="${k < t.tests_passed ? "p" : ""}"></i>`).join("");
+    return `<div class="run ${last ? "last" : ""}" title="${S.step} ${r.seq}"><div class="segs">${segs}</div><small>${t.tests_passed}/${t.tests_total} ${t.passed ? S.passedLow : S.failedLow}</small></div>`;
+  };
+  return `<div class="runs" aria-label="${esc(S.testResults)}">${runs.map((r, k) => (k ? `<span class="arrow" aria-hidden="true">→</span>` : "") + strip(r, k === runs.length - 1)).join("")}</div>`;
+}
+
 function taskDetail({ task, messages, steps, approvals, artifacts }) {
   const live = ["queued", "planning", "running", "awaiting_approval"].includes(task.status);
   const plan = task.plan;
   const tests = steps.filter((s) => s.tool === "run_tests" && s.result);
   const pending = approvals.filter((a) => a.status === "pending");
+  const decided = approvals.filter((a) => a.status !== "pending");
   return `
-    <div class="card">
-      <div class="row" style="justify-content:space-between">
-        <div><b>#${task.id}</b> ${esc(task.title)} ${statusPill(task.status)}</div>
-        ${live ? `<button class="bad" id="cancelBtn">${S.cancel}</button>` : ""}
+    <div class="card taskhead">
+      <div class="row between" style="align-items:flex-start">
+        <h2>${esc(task.prompt.split("\n")[0])}</h2>
+        <div class="row">${statusPill(task.status)}${live ? `<button class="bad" id="cancelBtn">${S.cancel}</button>` : ""}</div>
       </div>
-      <div class="muted" style="font-size:12px;margin-top:4px">${esc(S.meta(task))} · ${fmtTime(task.created_at)}</div>
-      ${task.error ? `<div class="banner" style="margin:10px 0 0">${esc(task.error)}</div>` : ""}
+      <div class="meta"><span>${S.workspace}: <code>${esc(task.workspace)}</code></span><span>${S.model}: <code>${esc(task.model.replace(/^workersai:@cf\//, ""))}</code></span><span>${S.calls(task)}</span><span>${fmtTime(task.created_at)}</span></div>
+      ${task.error ? `<div class="banner" style="margin:12px 0 0">${esc(task.error)}</div>` : ""}
+      ${testRuns(steps)}
     </div>
     ${pending.map(approvalCard).join("")}
-    <div class="card timeline"><h2 style="margin-top:0">${S.chat}</h2>
-      ${messages.map((m) => `<div class="msg ${msgClass(m)}">${esc(m.content)}</div>`).join("")}
-      ${live && task.status !== "awaiting_approval" ? `<div class="msg system pulse">… ${S.st[task.status]}</div>` : ""}
+    <div class="card">
+      <h2>${S.chat}</h2>
+      <div class="route">
+        ${messages.filter((m, k) => !(k === 0 && m.role === "user")).map((m) => `<div class="wp ${wpClass(m)}"><div class="txt">${esc(m.content)}</div></div>`).join("")}
+        ${live && task.status !== "awaiting_approval" ? `<div class="wp agent live"><div class="txt">${S.st[task.status]}…</div></div>` : ""}
+      </div>
     </div>
-    ${plan ? `<div class="card"><h2 style="margin-top:0">${S.plan}</h2>
-      <table><tr>${S.planHead.map((h) => `<th>${h}</th>`).join("")}</tr>
-      ${plan.plan.map((s) => `<tr><td>${esc(s.id)}</td><td>${esc(s.goal)}</td><td><code>${esc(s.tool)}</code></td><td>${esc(s.risk)}</td><td>${esc(s.success)}</td></tr>`).join("")}</table>
-      <p class="muted" style="margin-bottom:0">${S.overall}: ${esc(plan.success_criteria ?? "-")}</p></div>` : ""}
-    <div class="card"><h2 style="margin-top:0">${S.steps}</h2>
-      ${steps.length ? `<table><tr>${S.stepsHead.map((h) => `<th>${h}</th>`).join("")}</tr>
-      ${steps.map((s) => `<tr class="${s.status === "denied" ? "row-denied" : ""}"><td>${s.seq}</td><td><code>${esc(s.tool)}</code></td><td><code>${esc(JSON.stringify(s.args).slice(0, 140))}</code></td>
-        <td class="${s.status === "ok" ? "ok-t" : s.status === "pending" || s.status === "rejected" ? "warn-t" : "bad-t"}">${s.status === "denied" ? "⛔ " : ""}${esc(s.status)}${s.error ? `<br><span class="muted">${esc(s.error)}</span>` : ""}</td><td>${s.duration_ms ?? "-"}</td></tr>`).join("")}</table>` : `<span class="muted">${S.noSteps}</span>`}
-    </div>
-    ${tests.length ? `<div class="card"><h2 style="margin-top:0">${S.testResults}</h2>
+    ${task.report ? `<details class="card md" ${live ? "" : "open"}><summary>${S.report}</summary>${markdown(task.report)}</details>` : ""}
+    ${decided.length ? `<details class="card"><summary>${S.changes} (${decided.length})</summary>${decided.map((a) => `<h3>${esc(a.path)} <span class="muted">— ${esc(a.status)}${a.comment ? `: “${esc(a.comment)}”` : ""}</span></h3>${diffHtml(a.diff)}`).join("")}</details>` : ""}
+    ${plan ? `<details class="card"><summary>${S.plan} (${plan.plan.length})</summary>
+      <div class="scroll"><table><tr>${S.planHead.map((h) => `<th>${h}</th>`).join("")}</tr>
+      ${plan.plan.map((s) => `<tr><td>${esc(s.id)}</td><td>${esc(s.goal)}</td><td><code>${esc(s.tool)}</code></td><td>${esc(s.risk)}</td><td>${esc(s.success)}</td></tr>`).join("")}</table></div>
+      <p class="muted" style="margin-bottom:0">${S.overall}: ${esc(plan.success_criteria ?? "-")}</p></details>` : ""}
+    ${steps.length ? `<details class="card"><summary>${S.steps} (${steps.length})</summary><div class="scroll"><table><tr>${S.stepsHead.map((h) => `<th>${h}</th>`).join("")}</tr>
+      ${steps.map((s) => `<tr class="${s.status === "denied" ? "row-denied" : ""}"><td class="num">${s.seq}</td><td><code>${esc(s.tool)}</code></td><td><code>${esc(JSON.stringify(s.args).slice(0, 120))}</code></td>
+        <td class="${s.status === "ok" ? "ok-t" : s.status === "pending" || s.status === "rejected" ? "warn-t" : "bad-t"}">${s.status === "denied" ? "⛔ " : ""}${esc(s.status)}${s.error ? `<br><span class="muted">${esc(s.error)}</span>` : ""}</td><td class="num">${s.duration_ms ?? "-"}</td></tr>`).join("")}</table></div></details>` : ""}
+    ${tests.length ? `<details class="card"><summary>${S.testResults} (${tests.length})</summary>
       ${tests.map((s) => `<h3 class="${s.result.passed ? "ok-t" : "bad-t"}">${S.step} ${s.seq}: ${s.result.passed ? S.passed : S.failedT} · exit ${s.result.exit_code}${s.result.tests_total != null ? ` · ${s.result.tests_passed}/${s.result.tests_total}` : ""}${s.result.timed_out ? ` · ${S.timedOut}` : ""}</h3>
-        <pre>${esc(s.result.output.slice(-6000))}</pre>`).join("")}</div>` : ""}
-    ${approvals.filter((a) => a.status !== "pending").map((a) => `<div class="card"><h3 style="margin-top:0">${esc(a.path)} — ${esc(a.status)}</h3>${diffHtml(a.diff)}</div>`).join("")}
-    ${task.report ? `<div class="card md"><h2 style="margin-top:0">${S.report}</h2>${markdown(task.report)}</div>` : ""}
-    ${artifacts.length ? `<div class="card"><h2 style="margin-top:0">${S.outputs}</h2>${artifacts.map((a) => `<div><a href="#/history/${a.id}">${esc(a.kind)} · ${esc(a.name)}</a> <span class="muted">(${a.size} ${S.chars})</span></div>`).join("")}</div>` : ""}`;
+        <pre>${esc(s.result.output.slice(-6000))}</pre>`).join("")}</details>` : ""}
+    ${artifacts.length ? `<details class="card"><summary>${S.outputs} (${artifacts.length})</summary>${artifacts.map((a) => `<div><a href="#/history/${a.id}">${esc(a.kind)} · ${esc(a.name)}</a> <span class="muted">(${a.size} ${S.chars})</span></div>`).join("")}</details>` : ""}`;
 }
 
 function approvalCard(a) {
-  return `<div class="card approval">
-    <div class="row" style="justify-content:space-between">
-      <div><b class="warn-t">${S.needApproval}</b> · <code>${esc(a.path)}</code>${a.task_title ? ` · <a href="#/tasks/${a.task_id}">#${a.task_id} ${esc(a.task_title)}</a>` : ""}</div>
+  return `<div class="strip"><div>
+    <div class="row between">
+      <div><h2>${S.needApproval}</h2><div class="path">${esc(a.path)}${a.task_title ? ` · <a href="#/tasks/${a.task_id}">${esc(a.task_title)}</a>` : ""}</div></div>
       <div class="row"><button class="bad" data-reject="${a.id}">${S.reject}</button><button class="ok" data-approve="${a.id}">${S.approve}</button></div>
     </div>
-    ${a.reason ? `<p style="margin:8px 0 0">${S.reason}: ${esc(a.reason)}</p>` : ""}
+    ${a.reason ? `<p class="reason">${S.reason}: ${esc(a.reason)}</p>` : ""}
     ${diffHtml(a.diff)}
-    <input class="comment" data-comment-for="${a.id}" placeholder="${esc(S.commentPh)}" maxlength="1000">
-    <p class="muted" style="margin:0;font-size:12px">${S.approvalNote}</p>
-  </div>`;
+    <input class="comment" data-comment-for="${a.id}" placeholder="${esc(S.commentPh)}" maxlength="1000" aria-label="${esc(S.commentPh)}">
+    <p class="muted" style="margin:0;font-size:12.5px">${S.approvalNote}</p>
+  </div></div>`;
 }
 function bindApprovalButtons() {
   document.querySelectorAll("[data-approve],[data-reject]").forEach((b) => {

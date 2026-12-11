@@ -12,3 +12,5 @@ __pycache__/
 export-demo/
 
 .demo-key
+
+deploy/model-proxy/.wrangler/
