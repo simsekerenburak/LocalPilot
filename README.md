@@ -1,0 +1,75 @@
+# LocalPilot — Personal AI Task Agent
+
+LocalPilot runs on your own computer. You describe a task in plain language, and it does the work through a small set of tools. Each task runs in a sandboxed copy of an allowed workspace. A file only changes after you approve the exact diff, and the agent reports success only when real tool output shows it.
+
+Built for **FRONTIER//26 — SHIP track**. It grew out of the PC agent of my personal assistant project "BEŞ" (see `legacy/` and `CONTRIBUTIONS.md`).
+
+## What it does
+- **Plans → acts → verifies → reports.** The model produces a structured plan (step id, goal, tool, dependencies, risk, success condition). It then calls tools one at a time and finishes with a report built from what actually happened.
+- **Approval-gated writes.** `propose_edit` and `write_report` never touch disk. They create an approval that shows the real unified diff. The approval is bound to that exact operation by SHA-256, and it is refused if the file changed in the meantime.
+- **Verification in code, not in the prompt.** If code was changed in a workspace that has tests, the task is only marked `succeeded` when the configured tests ran *after* the last applied change and passed. A model that merely claims success is marked `failed`.
+- **Live UI.** Dashboard, a separate chat per task with live progress (SSE), an approvals inbox, history/artifacts (diffs, test output, reports) and settings. Tasks can be cancelled. Dark and light themes.
+- **Persistent.** Tasks, messages, steps, approvals, events and artifacts are stored in SQLite. After a restart, half-finished work is moved to a safe `failed` state instead of being replayed, and tasks waiting for approval resume.
+
+## Security model
+| Risk | What LocalPilot does |
+|---|---|
+| Path traversal, absolute paths, `C:\`, UNC, `~` | Rejected by the policy engine before any tool runs |
+| Symlink / junction escape | Real path of the target (or nearest existing parent) must be inside the workspace |
+| Secrets | `.env*`, `*.pem`, `*.key`, `id_rsa*`, `.npmrc`… cannot be read or written. API tokens are stripped from the test process environment |
+| Agent changing its own rules | `localpilot.json` (holds the test command) and `.git/` are write-protected |
+| Arbitrary shell | There is no shell tool. `run_tests` only runs the command fixed in `localpilot.json`, which must start with `{python}` or `{node}`. It uses `shell:false`, a timeout and an output cap |
+| Delete / network / install / git push | No such tools exist |
+| Prompt injection in files | File contents and tool output go back to the model as untrusted data. Policy is enforced in code whatever the model asks for |
+| Runaway agent | Per-task budgets for model calls, tool calls and active time. Four consecutive tool errors stop the task |
+| Exposure to the internet | Server binds to `127.0.0.1` only and rejects non-localhost `Host`/`Origin` (DNS-rebinding / CSRF guard) |
+| Real user data | Each task works on a fresh copy (`data/runs/task-N`). The demo workspaces are synthetic |
+
+## Requirements
+- Node.js **22.13+** (uses built-in `node:sqlite`, `node:test`, `fetch`). There are **no npm dependencies**.
+- Python 3 on `PATH` for the `pycalc` demo (`LP_PYTHON=py` on Windows if `python` is not found)
+- A Cloudflare account with **Workers AI** (the free tier is enough for demos): account ID + API token with Workers AI permission
+
+## Setup
+```bash
+git clone <repo-url>          # after the repo is published
+cd LocalPilot
+cp .env.example .env          # then fill CF_ACCOUNT_ID and CF_API_TOKEN
+npm start                     # http://127.0.0.1:7600
+npm test                      # automated tests (no model key needed)
+npm run smoke                 # one real model call
+npm run smoke -- --e2e 3      # measure both demo tasks with the real model, 3 runs each
+```
+Optional settings: `LP_MODEL` (default `@cf/qwen/qwen3-30b-a3b-fp8`), `LP_PYTHON`, `LP_PORT`, `LP_MAX_MODEL_CALLS`, `LP_MAX_TOOL_CALLS`, `LP_TASK_TIMEOUT_MS`, `LP_TEST_TIMEOUT_MS`.
+
+## Demo workspaces (synthetic)
+- `pycalc`: a small Python statistics module with one real bug (`median` of even-length lists). Example task: *"Find why the test fails, propose a fix, apply it after my approval and rerun the tests."*
+- `sales-csv`: 48 rows of generated sales data with 2 missing values. Example task: *"Summarise total sales by region and missing data, propose a Markdown report."* Numbers come from the deterministic `csv_summary` tool, not from the model.
+
+To add your own workspace, create a folder under `demo-workspaces/` with a `localpilot.json`:
+```json
+{ "name": "my-project", "description": "…", "test_command": ["{python}", "-m", "unittest", "discover", "-s", "tests"] }
+```
+
+## Architecture
+```
+Browser UI (public/, no build step)
+     │  REST + Server-Sent Events, 127.0.0.1 only
+src/server.js ── src/agent.js  (queue · plan → execute → verify → report)
+                    ├── src/model.js   Workers AI REST adapter (+ scripted adapter used only by tests)
+                    ├── src/policy.js  paths, tools, limits, workspace config
+                    ├── src/tools.js   list/read/search/csv_summary/run_tests/propose_edit/write_report
+                    ├── src/diff.js    unified diff
+                    └── src/db.js      SQLite: tasks, messages, steps, approvals, events, artifacts
+```
+Task states: `queued → planning → running ⇄ awaiting_approval → succeeded | failed | cancelled`. One task executes at a time (safe single queue). Several tasks can be open and waiting.
+
+## Known limitations
+- A single execution queue, and one workspace per task.
+- Edits are text replacements or whole-file writes. No multi-file atomic patches yet.
+- Quality depends on the free Workers AI model. Invalid JSON gets one correction retry, then the task fails visibly.
+- The only test runners are Python and Node.
+- The judges' demo is a video plus this repository. The server is intentionally not exposed to the internet.
+
+## License
+MIT. See `AI_DISCLOSURE.md` for AI tools and third-party components.

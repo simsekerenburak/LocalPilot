@@ -48,6 +48,7 @@ Bu dosyanın altındaki "İlerleme günlüğü"ne bak.
 
 ## İlerleme günlüğü
 - 10 Ara: repo, BEŞ tabanı commit'i, durum dosyası
+- 11 Ara sabah: model adaptör testleri (32/32), ölçüm betiği (scripts/live-smoke.js), README, CONTRIBUTIONS, AI_DISCLOSURE, TEST_REPORT (gerçek-model bölümü bekliyor), DEMO_SCRIPT, DEVPOST_DRAFT
 - 10 Ara: çekirdek (DB, policy, araçlar, diff+onay, Workers AI adaptörü, orchestrator, API) + arayüz (Panel, Görevler, Onaylar, Geçmiş, Ayarlar). 28 otomatik test geçiyor (test adaptörüyle; gerçek-model testi değil). Arayüz önizlemesi Playwright ile kontrol edildi, konsol hatası yok.
 
 ## Yarın sabah sırası (11 Ara)
