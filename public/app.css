@@ -108,7 +108,7 @@ textarea:focus, input:focus, select:focus { border-color: var(--route); outline:
 .taskhead h2 { font-size: 19px; line-height: 1.3; margin: 0 0 6px; font-weight: 600; }
 .meta { color: var(--muted); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .meta code { color: var(--text); }
-.runs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 10px 16px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.runs { display: flex; flex-wrap: wrap; gap: 12px 18px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .run { display: grid; gap: 6px; }
 .run small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .segs { display: flex; gap: 3px; }
@@ -116,7 +116,9 @@ textarea:focus, input:focus, select:focus { border-color: var(--route); outline:
 .segs i.p { background: var(--clear); opacity: 1; }
 .run.last .segs i { height: 26px; }
 .run { flex: none; }
-.arrow { align-self: center; color: var(--faint); }
+.arrow { display: none; }
+.run + .arrow + .run { position: relative; }
+@media (min-width: 1300px) { .arrow { display: block; align-self: center; color: var(--faint); } }
 
 /* ---------- clearance strip (approval) ---------- */
 .strip { display: grid; grid-template-columns: 8px 1fr; border-radius: 12px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--line)); background: var(--panel); margin-bottom: 14px; box-shadow: var(--shadow); }
@@ -165,7 +167,7 @@ details.card[open] > summary { margin-bottom: 12px; }
 .toast { position: fixed; bottom: 20px; right: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; box-shadow: var(--shadow); }
 .md table { margin: 8px 0; } .md h1 { font-size: 18px; } .md h2 { font-size: 15.5px; margin-top: 16px; } .md h3 { font-size: 14px; }
 
-@media (max-width: 1100px) { .launch { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .launch { grid-template-columns: 1fr; } .split { grid-template-columns: 240px minmax(0, 1fr); } }
 @media (max-width: 900px) {
   body { grid-template-columns: 1fr; }
   .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 10px 12px; gap: 6px; }
