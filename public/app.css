@@ -66,3 +66,4 @@ tr.row-denied td { background: var(--del); }
 .pulse { animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .45; } }
 @media (max-width: 900px) { .grid5 { grid-template-columns: 1fr 1fr; } }
+.comment { width: 100%; margin: 4px 0 8px; font-size: 13px; }

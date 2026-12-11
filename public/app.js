@@ -197,7 +197,7 @@ function taskDetail({ task, messages, steps, approvals, artifacts }) {
     <div class="card"><h2 style="margin-top:0">${S.steps}</h2>
       ${steps.length ? `<table><tr>${S.stepsHead.map((h) => `<th>${h}</th>`).join("")}</tr>
       ${steps.map((s) => `<tr class="${s.status === "denied" ? "row-denied" : ""}"><td>${s.seq}</td><td><code>${esc(s.tool)}</code></td><td><code>${esc(JSON.stringify(s.args).slice(0, 140))}</code></td>
-        <td class="${s.status === "ok" ? "ok-t" : s.status === "pending" ? "warn-t" : "bad-t"}">${s.status === "denied" ? "⛔ " : ""}${esc(s.status)}${s.error ? `<br><span class="muted">${esc(s.error)}</span>` : ""}</td><td>${s.duration_ms ?? "-"}</td></tr>`).join("")}</table>` : `<span class="muted">${S.noSteps}</span>`}
+        <td class="${s.status === "ok" ? "ok-t" : s.status === "pending" || s.status === "rejected" ? "warn-t" : "bad-t"}">${s.status === "denied" ? "⛔ " : ""}${esc(s.status)}${s.error ? `<br><span class="muted">${esc(s.error)}</span>` : ""}</td><td>${s.duration_ms ?? "-"}</td></tr>`).join("")}</table>` : `<span class="muted">${S.noSteps}</span>`}
     </div>
     ${tests.length ? `<div class="card"><h2 style="margin-top:0">${S.testResults}</h2>
       ${tests.map((s) => `<h3 class="${s.result.passed ? "ok-t" : "bad-t"}">${S.step} ${s.seq}: ${s.result.passed ? S.passed : S.failedT} · exit ${s.result.exit_code}${s.result.tests_total != null ? ` · ${s.result.tests_passed}/${s.result.tests_total}` : ""}${s.result.timed_out ? ` · ${S.timedOut}` : ""}</h3>
@@ -215,6 +215,7 @@ function approvalCard(a) {
     </div>
     ${a.reason ? `<p style="margin:8px 0 0">${S.reason}: ${esc(a.reason)}</p>` : ""}
     ${diffHtml(a.diff)}
+    <input class="comment" data-comment-for="${a.id}" placeholder="${esc(S.commentPh)}" maxlength="1000">
     <p class="muted" style="margin:0;font-size:12px">${S.approvalNote}</p>
   </div>`;
 }
@@ -224,7 +225,9 @@ function bindApprovalButtons() {
       const approve = !!b.dataset.approve;
       document.querySelectorAll("[data-approve],[data-reject]").forEach((x) => (x.disabled = true));
       try {
-        const r = await api(`/api/approvals/${b.dataset.approve || b.dataset.reject}/${approve ? "approve" : "reject"}`, { method: "POST" });
+        const aid = b.dataset.approve || b.dataset.reject;
+        const comment = document.querySelector(`[data-comment-for="${aid}"]`)?.value || "";
+        const r = await api(`/api/approvals/${aid}/${approve ? "approve" : "reject"}`, { method: "POST", body: approve ? undefined : { comment } });
         toast(r.applied ? S.toastApplied : r.error ? S.toastNotApplied + r.error : S.toastRejected);
       } catch (e) { toast(e.message); }
       render();

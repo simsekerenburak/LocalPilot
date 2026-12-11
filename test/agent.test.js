@@ -265,3 +265,20 @@ test("verification-driven retry: early finish with failing tests is sent back on
   assert.equal(db.getTask(id).status, "succeeded", db.getTask(id).error);
   assert.ok(db.messages(id).some((m) => m.content.startsWith("↻ Tests still failing")));
 });
+
+test("reject with a reviewer comment: the comment reaches the model and is not counted as a blocked action", async () => {
+  let seen = null;
+  const { agent, db } = makeAgent([
+    plan(), act("read_file", { path: "stats.py" }), act("propose_edit", { ...FIX, replace: "ordered[mid] * 2" }),
+    (msgs) => { seen = msgs[msgs.length - 1].content; return act("propose_edit", FIX); },
+  ]);
+  const id = agent.createTask({ prompt: "fix the bug", workspace: "pycalc" });
+  await settle(agent);
+  agent.decide(db.approvals(id)[0].id, false, "Use the two middle values mid-1 and mid.");
+  await settle(agent);
+  assert.match(seen, /reviewer_comment.*mid-1 and mid/);
+  assert.equal(db.getApproval(db.approvals(id)[0].id).comment, "Use the two middle values mid-1 and mid.");
+  assert.ok(db.messages(id).some((m) => m.content.includes("“Use the two middle values")));
+  assert.equal(db.stats().blocked, 0);
+  assert.equal(db.steps(id).find((s) => s.tool === "propose_edit").status, "rejected");
+});

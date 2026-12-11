@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS approvals (
   op_sha256 TEXT NOT NULL,         -- binds the approval to exactly this operation
   reason TEXT,
   status TEXT NOT NULL,            -- pending|approved|rejected|expired|stale
+  comment TEXT,                    -- reviewer's note on rejection, passed to the model
   decided_at TEXT,
   created_at TEXT NOT NULL
 );
@@ -85,6 +86,9 @@ export function openDb(file) {
   // Migration for databases created before the lang column existed.
   if (!db.prepare("PRAGMA table_info(tasks)").all().some((c) => c.name === "lang")) {
     db.exec("ALTER TABLE tasks ADD COLUMN lang TEXT NOT NULL DEFAULT 'tr'");
+  }
+  if (!db.prepare("PRAGMA table_info(approvals)").all().some((c) => c.name === "comment")) {
+    db.exec("ALTER TABLE approvals ADD COLUMN comment TEXT");
   }
   return wrap(db);
 }
@@ -135,7 +139,7 @@ function wrap(db) {
     approvals: (task_id) => all("SELECT * FROM approvals WHERE task_id=? ORDER BY id", task_id),
     pendingApprovals: () => all(
       "SELECT a.*, t.title AS task_title FROM approvals a JOIN tasks t ON t.id=a.task_id WHERE a.status='pending' ORDER BY a.id"),
-    decideApproval: (id, status) => run("UPDATE approvals SET status=?, decided_at=? WHERE id=?", status, now(), id),
+    decideApproval: (id, status, comment = null) => run("UPDATE approvals SET status=?, comment=?, decided_at=? WHERE id=?", status, comment, now(), id),
     addEvent(task_id, type, data) {
       const r = run("INSERT INTO events (task_id,type,data_json,created_at) VALUES (?,?,?,?)", task_id ?? null, type, JSON.stringify(data ?? {}), now());
       return { id: Number(r.lastInsertRowid), task_id, type, data, created_at: now() };

@@ -114,7 +114,8 @@ export class Agent extends EventEmitter {
     return "cancelled";
   }
 
-  decide(approvalId, approve) {
+  decide(approvalId, approve, comment = "") {
+    comment = String(comment ?? "").trim().slice(0, 1000);
     const a = this.db.getApproval(approvalId);
     if (!a) throw new PolicyError("not_found", "No such approval.");
     if (a.status !== "pending") throw new PolicyError("not_pending", `This approval was already decided (${a.status}).`);
@@ -133,12 +134,15 @@ export class Agent extends EventEmitter {
         obs = { approval_id: a.id, decision: "approved", applied: false, error: e.message };
       }
     } else {
-      this.db.decideApproval(a.id, "rejected");
-      obs = { approval_id: a.id, decision: "rejected", applied: false, note: "The human rejected this change. Do not repeat the identical change; propose a corrected version or a different approach." };
+      this.db.decideApproval(a.id, "rejected", comment || null);
+      obs = { approval_id: a.id, decision: "rejected", applied: false,
+        ...(comment ? { reviewer_comment: comment } : {}),
+        note: comment ? "The human rejected this change with the reviewer_comment above. Follow it." : "The human rejected this change. Do not repeat the identical change; propose a corrected version or a different approach." };
     }
-    if (a.step_id) this.db.finishStep(a.step_id, obs.applied ? "ok" : "denied", obs, obs.applied ? null : (obs.error || "rejected"), null);
+    // "rejected" (a human decision) is kept apart from "denied" (blocked by policy).
+    if (a.step_id) this.db.finishStep(a.step_id, obs.applied ? "ok" : "rejected", obs, obs.applied ? null : (obs.error || (comment ? `rejected: ${comment}` : "rejected")), null);
     this.emitEvent(t.id, "approval_decided", { approval_id: a.id, ...obs });
-    this.say(t.id, "system", obs.applied ? msg(t.lang, "applied", a.path) : obs.error ? msg(t.lang, "notApplied", a.path, obs.error) : msg(t.lang, "rejected", a.path));
+    this.say(t.id, "system", obs.applied ? msg(t.lang, "applied", a.path) : obs.error ? msg(t.lang, "notApplied", a.path, obs.error) : msg(t.lang, "rejected", a.path) + (comment ? ` — “${comment}”` : ""));
     convo.push({ role: "user", content: `OBSERVATION (approval result): ${JSON.stringify(obs)}` });
     this.db.updateTask(t.id, { convo_json: JSON.stringify(convo) });
     this.setStatus(t.id, "queued");

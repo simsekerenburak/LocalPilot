@@ -63,7 +63,8 @@ export function createServer({ agent, db, publicDir, modelInfo }) {
 
       if (p === "/api/approvals" && req.method === "GET") return send(res, 200, db.pendingApprovals().map(({ new_content, ...a }) => a));
       if ((m = p.match(/^\/api\/approvals\/(\d+)\/(approve|reject)$/)) && req.method === "POST") {
-        return send(res, 200, agent.decide(+m[1], m[2] === "approve"));
+        const body = m[2] === "reject" ? await readJson(req) : {};
+        return send(res, 200, agent.decide(+m[1], m[2] === "approve", body.comment));
       }
       if (p === "/api/artifacts" && req.method === "GET") return send(res, 200, db.allArtifacts());
       if ((m = p.match(/^\/api\/artifacts\/(\d+)$/)) && req.method === "GET") {
