@@ -4,23 +4,22 @@
 @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap");
 
 :root, [data-theme="dark"] {
-  --bg: #121722; --panel: #1a2130; --panel2: #212a3c; --line: #2b354a; --text: #e7ecf5; --muted: #8d97ab; --faint: #5d677c;
-  --route: #6ea8ff; --clear: #34c3a0; --amber: #f2b632; --stop: #f06a5f;
-  --add: rgba(52,195,160,.14); --del: rgba(240,106,95,.14); --code: #141a26; --shadow: 0 1px 0 rgba(255,255,255,.03), 0 8px 24px rgba(0,0,0,.25);
+  --bg: #1b1b1d; --panel: #232326; --panel2: #2b2b2f; --line: #36363b; --text: #ececee; --muted: #9a9aa1; --faint: #66666d;
+  --route: #7aa7ff; --clear: #34c3a0; --amber: #f2b632; --stop: #f06a5f;
+  --add: rgba(52,195,160,.14); --del: rgba(240,106,95,.14); --code: #1e1e21; --shadow: 0 1px 0 rgba(255,255,255,.03), 0 8px 24px rgba(0,0,0,.25);
   color-scheme: dark;
 }
 [data-theme="light"] {
-  --bg: #f3f6fa; --panel: #ffffff; --panel2: #eef2f8; --line: #d9e0ea; --text: #1b2333; --muted: #5a6478; --faint: #8b94a6;
+  --bg: #f4f4f2; --panel: #ffffff; --panel2: #efefec; --line: #dededa; --text: #1d1d1f; --muted: #5f5f66; --faint: #9a9aa0;
   --route: #2f6fe0; --clear: #12866b; --amber: #b7790a; --stop: #c9443a;
-  --add: rgba(18,134,107,.10); --del: rgba(201,68,58,.10); --code: #f6f8fc; --shadow: 0 1px 2px rgba(20,30,50,.06), 0 6px 18px rgba(20,30,50,.06);
+  --add: rgba(18,134,107,.10); --del: rgba(201,68,58,.10); --code: #f7f7f5; --shadow: 0 1px 2px rgba(20,30,50,.06), 0 6px 18px rgba(20,30,50,.06);
   color-scheme: light;
 }
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; }
 body { margin: 0; display: grid; grid-template-columns: 240px 1fr; color: var(--text);
   background:
-    radial-gradient(1200px 420px at 70% -120px, color-mix(in srgb, var(--route) 16%, transparent), transparent 70%),
-    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--muted) 18%, transparent) 1px, transparent 1.4px) 0 0 / 22px 22px,
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--muted) 14%, transparent) 1px, transparent 1.4px) 0 0 / 22px 22px,
     var(--bg);
   background-attachment: fixed;
   font: 15px/1.55 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
@@ -70,7 +69,7 @@ textarea:focus, input:focus, select:focus { border-color: var(--route); outline:
 /* ---------- banners ---------- */
 .banner { border: 1px solid var(--stop); background: var(--del); padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 14px; }
 .banner.test { border-color: var(--amber); background: transparent; color: var(--amber); }
-.banner.public, .replay { border-color: color-mix(in srgb, var(--route) 50%, transparent); background: color-mix(in srgb, var(--route) 8%, transparent); color: var(--text); }
+.banner.public, .replay { border-color: var(--line); background: var(--panel); color: var(--text); }
 
 /* ---------- dashboard ---------- */
 .launch { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; align-items: stretch; margin-bottom: 18px; }
@@ -80,7 +79,7 @@ textarea:focus, input:focus, select:focus { border-color: var(--route); outline:
 .ws b { font-size: 14px; font-family: "IBM Plex Mono", monospace; font-weight: 500; }
 .ws span { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
 .ws .tag { font-style: normal; justify-self: start; font-size: 11.5px; color: var(--clear); border: 1px solid color-mix(in srgb, var(--clear) 40%, transparent); border-radius: 6px; padding: 0 6px; }
-.ws[aria-pressed="true"] { border-color: var(--route); box-shadow: inset 0 0 0 1px var(--route); background: color-mix(in srgb, var(--route) 9%, var(--panel2)); }
+.ws[aria-pressed="true"] { border-color: var(--route); box-shadow: inset 0 0 0 1px var(--route); background: var(--panel2); }
 .composer-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
 .note { color: var(--muted); font-size: 13px; margin: 10px 0 0; }
 .gauges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
@@ -189,7 +188,7 @@ nav a .ic { opacity: .75; } nav a.active .ic { opacity: 1; color: var(--route); 
 
 /* ---------- hero: the route ---------- */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 26px 28px 30px; margin-bottom: 18px; border-radius: 16px;
-  border: 1px solid var(--line); background: linear-gradient(160deg, color-mix(in srgb, var(--route) 10%, var(--panel)), var(--panel) 60%); box-shadow: var(--shadow); }
+  border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow); }
 .hero h1 { font-size: clamp(26px, 3vw, 36px); margin: 0 0 8px; }
 .hero p { margin: 0; color: var(--muted); max-width: 62ch; font-size: 15.5px; }
 .flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); position: relative; }
