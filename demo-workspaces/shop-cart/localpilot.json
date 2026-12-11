@@ -1,0 +1,5 @@
+{
+  "name": "shop-cart",
+  "description": "Small Python shopping-cart package (cart/). Discount codes are specified by tests but not implemented yet.",
+  "test_command": ["{python}", "-m", "unittest", "discover", "-s", "tests", "-v"]
+}

@@ -207,3 +207,33 @@ test("language: English task -> English chat/report; blocked actions are shown i
   assert.equal(detectLang("Bu projeyi incele"), "tr");
   assert.equal(detectLang("Summarise the CSV"), "en");
 });
+
+test("multi-file task: three approvals in a row, then tests pass -> succeeded", async () => {
+  const { agent, db } = makeAgent([
+    plan(), act("run_tests"),
+    act("read_file", { path: "cart/discounts.py" }),
+    act("propose_edit", { path: "cart/discounts.py", find: '    raise NotImplementedError("discount codes are not implemented yet")',
+      replace: '    kind, value = DISCOUNT_CODES[code.upper()]\n    amount = subtotal * value / 100 if kind == "percent" else value\n    return round(min(amount, subtotal), 2)' }),
+    act("read_file", { path: "cart/models.py" }),
+    act("propose_edit", { path: "cart/models.py", find: "        return round(sum(i.line_total() for i in self.items), 2)\n",
+      replace: "        return round(sum(i.line_total() for i in self.items), 2)\n\n    def apply_code(self, code):\n        from .discounts import DISCOUNT_CODES\n        if code.upper() not in DISCOUNT_CODES:\n            raise ValueError(f\"unknown discount code: {code}\")\n        self.discount_code = code.upper()\n" }),
+    act("read_file", { path: "cart/pricing.py" }),
+    act("propose_edit", { path: "cart/pricing.py", find: "    sub = cart.subtotal()\n",
+      replace: "    sub = cart.subtotal()\n    if cart.discount_code:\n        from .discounts import discount_amount\n        sub = round(sub - discount_amount(cart.discount_code, sub), 2)\n" }),
+    act("run_tests"), act("finish", { summary: "Discount codes implemented; 11/11 tests pass.", success: true }),
+  ]);
+  const id = agent.createTask({ prompt: "Add discount-code support so the tests pass", workspace: "shop-cart" });
+  for (let k = 0; k < 3; k++) {
+    await settle(agent);
+    const pending = db.approvals(id).filter((a) => a.status === "pending");
+    assert.equal(pending.length, 1, `approval ${k + 1} pending`);
+    agent.decide(pending[0].id, true);
+  }
+  await settle(agent);
+  const t = db.getTask(id);
+  assert.equal(t.status, "succeeded", t.error);
+  const tests = db.steps(id).filter((s) => s.tool === "run_tests").map((s) => JSON.parse(s.result_json));
+  assert.equal(tests[0].tests_failed, 7);
+  assert.equal(tests[1].passed, true);
+  assert.equal(tests[1].tests_total, 11);
+});
