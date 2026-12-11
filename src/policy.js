@@ -107,8 +107,8 @@ export function resolveExecutable(token) {
 }
 
 export const LIMITS = {
-  maxModelCalls: Number(process.env.LP_MAX_MODEL_CALLS || 24),
-  maxToolCalls: Number(process.env.LP_MAX_TOOL_CALLS || 30),
+  maxModelCalls: Number(process.env.LP_MAX_MODEL_CALLS || 30),
+  maxToolCalls: Number(process.env.LP_MAX_TOOL_CALLS || 36),
   taskTimeoutMs: Number(process.env.LP_TASK_TIMEOUT_MS || 8 * 60 * 1000),
   testTimeoutMs: Number(process.env.LP_TEST_TIMEOUT_MS || 60 * 1000),
   maxOutputBytes: 64 * 1024,

@@ -94,3 +94,11 @@ test("copyWorkspace leaves the original untouched", () => {
   fs.writeFileSync(path.join(d, "stats.py"), "changed");
   assert.match(fs.readFileSync(path.join(WORKSPACES, "pycalc", "stats.py"), "utf8"), /def median/);
 });
+
+test("prepareWrite tolerates JSON-escaped find text (literal \\n) but still needs one exact match", () => {
+  const d = copy("pycalc");
+  const w = T.prepareWrite(d, { path: "stats.py", find: "if len(ordered) % 2 == 1:\\n        return ordered[mid]", replace: "if len(ordered) % 2:\\n        return ordered[mid]" });
+  assert.match(w.diff, /\+    if len\(ordered\) % 2:/);
+  assert.ok(!w.new_content.includes("\\n"), "no literal backslash-n written");
+  assert.throws(() => T.prepareWrite(d, { path: "stats.py", find: "raise ValueError(\\n" }), /exactly once/);
+});

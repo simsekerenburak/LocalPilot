@@ -27,8 +27,8 @@ LocalPilot is a local-first task agent. You pick an allowed workspace and descri
 Node.js 22 (built-in `node:sqlite`, `node:http`, `node:test`), vanilla JS UI with Server-Sent Events, and Cloudflare Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`) through its REST API. It started from the PC agent of my personal assistant project BEŞ (pre-event code is in `legacy/`; see CONTRIBUTIONS.md).
 
 ## Results
-- 32 automated tests (orchestrator, policy, negative security cases, API, adapter), all passing.
-- Real model (Llama 3.3 70B on Workers AI), 2 runs per scenario: 4/4 tasks succeeded. Bug fix took 38–63 s (9–13 model calls), and the CSV report took 11–25 s (5 calls). The CSV totals were checked independently. Small sample, see TEST_REPORT.md.
+- 37 automated tests (orchestrator, policy, negative security cases, API, adapter), all passing.
+- Real model (Llama 3.3 70B on Workers AI): 6/6 measured tasks succeeded across 4 scenarios. Bug fix 38–63 s, CSV report 11–25 s with totals checked independently, a 3-file feature (tests 4/11 → 11/11) in 83 s, and a prompt-injected notes summary in 14 s, where the model ignored the hidden instruction. Small sample, see TEST_REPORT.md.
 
 ## Impact
 It's a safe way for students and developers to hand repetitive technical work to an AI without giving it their whole machine. They still see and control every change.

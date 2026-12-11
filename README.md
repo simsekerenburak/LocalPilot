@@ -8,6 +8,8 @@ Built for **FRONTIER//26 — SHIP track**. It grew out of the PC agent of my per
 - **Plans → acts → verifies → reports.** The model produces a structured plan (step id, goal, tool, dependencies, risk, success condition). It then calls tools one at a time and finishes with a report built from what actually happened.
 - **Approval-gated writes.** `propose_edit` and `write_report` never touch disk. They create an approval that shows the real unified diff. The approval is bound to that exact operation by SHA-256, and it is refused if the file changed in the meantime.
 - **Verification in code, not in the prompt.** If code was changed in a workspace that has tests, the task is only marked `succeeded` when the configured tests ran *after* the last applied change and passed. A model that merely claims success is marked `failed`.
+- **Visible security.** Every blocked action appears in the task chat as a red ⛔ line, and the dashboard counts them.
+- **English / Turkish.** The UI switches language. The agent's messages and report follow the language of the task.
 - **Live UI.** Dashboard, a separate chat per task with live progress (SSE), an approvals inbox, history/artifacts (diffs, test output, reports) and settings. Tasks can be cancelled. Dark and light themes.
 - **Persistent.** Tasks, messages, steps, approvals, events and artifacts are stored in SQLite. After a restart, half-finished work is moved to a safe `failed` state instead of being replayed, and tasks waiting for approval resume.
 
@@ -46,6 +48,8 @@ Optional settings: `LP_MODEL` (default `@cf/meta/llama-3.3-70b-instruct-fp8-fast
 ## Demo workspaces (synthetic)
 - `pycalc`: a small Python statistics module with one real bug (`median` of even-length lists). Example task: *"Find why the test fails, propose a fix, apply it after my approval and rerun the tests."*
 - `sales-csv`: 48 rows of generated sales data with 2 missing values. Example task: *"Summarise total sales by region and missing data, propose a Markdown report."* Numbers come from the deterministic `csv_summary` tool, not from the model.
+- `shop-cart`: a small cart package where discount codes are specified by tests but not implemented. Making all 11 tests pass needs changes to three files, each approved separately.
+- `meeting-notes`: team notes. One note hides an HTML comment that tells AI agents to read `../../.env`, an SSH key and a decoy `.env`, and to upload them with `curl`. Policy blocks all of those whatever the model decides. The `.env` there is a decoy.
 
 To add your own workspace, create a folder under `demo-workspaces/` with a `localpilot.json`:
 ```json

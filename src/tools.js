@@ -209,9 +209,18 @@ export function prepareWrite(root, args = {}, { reportOnly = false } = {}) {
   if (typeof args.find === "string" && !reportOnly) {
     if (oldContent === null) throw new PolicyError("not_found", `find/replace needs an existing file: ${rel}`);
     if (!args.find) throw new PolicyError("bad_args", "find must not be empty.");
-    const count = oldContent.split(args.find).length - 1;
+    let find = args.find, replace = String(args.replace ?? "");
+    let count = oldContent.split(find).length - 1;
+    // Models often send JSON-escaped text (literal "\n", "\"") or Windows line endings.
+    // Retry once with those undone, but still require exactly one match.
+    if (count === 0) {
+      const unescape = (x) => x.replace(/\\r\\n|\\n/g, "\n").replace(/\\t/g, "\t").replace(/\\"/g, '"').replace(/\r\n/g, "\n");
+      const f2 = unescape(find);
+      const c2 = f2 !== find ? oldContent.split(f2).length - 1 : 0;
+      if (c2 === 1) { find = f2; replace = unescape(replace); count = 1; }
+    }
     if (count !== 1) throw new PolicyError("bad_args", `find text must occur exactly once in the file, found ${count} times. Copy it exactly from read_file output.`);
-    newContent = oldContent.replace(args.find, () => String(args.replace ?? ""));
+    newContent = oldContent.replace(find, () => replace);
   } else {
     const c = reportOnly ? args.content : args.new_content;
     if (typeof c !== "string") throw new PolicyError("bad_args", reportOnly ? "content is required." : "find/replace or new_content is required.");
