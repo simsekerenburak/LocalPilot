@@ -21,16 +21,20 @@ LocalPilot is a local-first task agent. You pick an allowed workspace and descri
 - English / Turkish UI; the agent answers in the task's language
 - Policy engine: path traversal, absolute/UNC paths, symlink escape, secret files and protected files are blocked. There is no shell, delete or network tool, and the test command is fixed by the human
 - Hash-bound approvals that are invalid if the file changed
+- Up to three tasks run in parallel, each in its own sandbox copy
+- Live plan progress: the plan strip shows which step the agent is on
+- Context compaction before every model call (−32% sent on a real 17-call task) and a per-task token / cost meter
+- Backup model (Mistral Small 3.1) if the main model errors or replies unusably
 - Budgets (model calls, tool calls, time), restart recovery, SQLite persistence
 - Localhost-only server with Host/Origin checks
 - Zero npm dependencies: `node server.js`
 
 ## How it's built
-Node.js 22 (built-in `node:sqlite`, `node:http`, `node:test`), vanilla JS UI with Server-Sent Events, and Cloudflare Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`) through its REST API. It started from the PC agent of my personal assistant project BEŞ (pre-event code is in `legacy/`; see CONTRIBUTIONS.md).
+Node.js 22 (built-in `node:sqlite`, `node:http`, `node:test`), vanilla JS UI with Server-Sent Events, and Cloudflare Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`, backup `@cf/mistralai/mistral-small-3.1-24b-instruct`) through its REST API. A small Cloudflare Worker (`deploy/model-proxy`) lets a hosted copy call the model without holding the Cloudflare token. It started from the PC agent of my personal assistant project BEŞ (pre-event code is in `legacy/`; see CONTRIBUTIONS.md).
 
 ## Results
-- 41 automated tests (orchestrator, policy, negative security cases, API, adapter), all passing.
-- Real model (Llama 3.3 70B on Workers AI): 6/6 measured tasks succeeded across 4 scenarios. Bug fix 38–63 s, CSV report 11–25 s with totals checked independently, a 3-file feature (tests 4/11 → 11/11) in 83 s, and a prompt-injected notes summary in 14 s, where the model ignored the hidden instruction. Small sample, see TEST_REPORT.md.
+- 58 automated tests (orchestrator, policy, negative security cases, API, adapters, concurrency, compaction, backup model), all passing.
+- Real model (Llama 3.3 70B on Workers AI): 6/6 measured tasks succeeded across 4 scenarios. Bug fix 38–63 s, CSV report 11–25 s with totals checked independently, a 3-file feature (tests 4/11 → 11/11) in 83 s, and a prompt-injected notes summary in 14 s, where the model ignored the hidden instruction. On submission day, three tasks run in parallel for the demo video all succeeded (6–8 model calls each, roughly 330–510 estimated neurons each). Small sample, see TEST_REPORT.md.
 
 ## Impact
 It's a safe way for students and developers to hand repetitive technical work to an AI without giving it their whole machine. They still see and control every change.
@@ -49,5 +53,5 @@ Burak Eren Şimşek (solo), Computer Engineering, Sivas Cumhuriyet University. G
 Claude (Anthropic) co-wrote the code and docs; Cloudflare Workers AI is the runtime model; synthetic demo data. Full list in AI_DISCLOSURE.md.
 
 ## Links
-- Repo: [fill after push]
-- Demo video: [fill after upload]
+- Repo: https://github.com/simsekerenburak/LocalPilot
+- Demo video: [YouTube link]

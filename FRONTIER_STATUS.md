@@ -1,6 +1,12 @@
 # FRONTIER//26 SHIP — LocalPilot durum dosyası
 
-_Son güncelleme: 10 Aralık 2026, akşam (TSİ)_
+_Son güncelleme: 12 Aralık 2026, 11:55 (TSİ)_
+
+## Teslim durumu (12 Aralık)
+- Repo herkese açık: https://github.com/simsekerenburak/LocalPilot
+- Demo videosu: `LocalPilot_demo.mp4` (1:44, gerçek model, 3 paralel görev). YouTube'a yüklemeyi ve Devpost gönderimini Burak yapacak.
+- 58/58 otomatik test geçiyor. Render'da barındırma yapılmadı (isteğe bağlı).
+- Teslimden sonra: Cloudflare API token'ını yenile (Roll).
 
 ## Doğrulanmış yarışma bilgileri (10 Aralık'ta tekrar kontrol edildi)
 | Konu | Kaynak | Durum |

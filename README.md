@@ -4,7 +4,7 @@ LocalPilot runs on your own computer. You describe a task in plain language, and
 
 Built for **FRONTIER//26 — SHIP track**.
 
-**Live demo:** _(Hugging Face Space link)_ · **Demo video:** _(link)_ It grew out of the PC agent of my personal assistant project "BEŞ" (see `legacy/` and `CONTRIBUTIONS.md`).
+**Demo video:** on the Devpost submission page (1:44, real model, three tasks in parallel) · **Run it:** `node server.js` (see Quick start) It grew out of the PC agent of my personal assistant project "BEŞ" (see `legacy/` and `CONTRIBUTIONS.md`).
 
 ## What it does
 - **Plans → acts → verifies → reports.** The model produces a structured plan (step id, goal, tool, dependencies, risk, success condition). It then calls tools one at a time and finishes with a report built from what actually happened.
@@ -76,8 +76,8 @@ Task states: `queued → planning → running ⇄ awaiting_approval → succeede
 
 **Backup model.** If the main model (Llama 3.3 70B) errors, or its reply cannot be parsed even after one correction request, that call goes to a backup model (Mistral Small 3.1 24B) and the task carries on. The switch is shown in the task timeline and counted per task. Cancellation and the shared daily quota are not retried. Set `LP_FALLBACK_MODEL=off` to disable it.
 
-## Public live demo (how it is isolated)
-The hosted demo runs the same code in a Docker container on Render (free tier) with `LP_PUBLIC=1`. It sleeps when idle, so the first load can take about a minute:
+## Public demo mode (how it is isolated)
+LocalPilot has a public mode (`LP_PUBLIC=1`, Dockerfile and `render.yaml` included) for hosting it for strangers. **It was not deployed at submission time;** the model proxy Worker is deployed. With the free Workers AI quota (10,000 neurons/day) a hosted demo can serve roughly 10–15 short tasks a day. When the quota is used up, tasks fail with a clear "daily quota" message. Isolation:
 - Every browser gets an anonymous session cookie and only sees its own tasks. Approvals and cancels are checked against the owner.
 - Limits: one active task per visitor, 6 tasks per hour per visitor, a small global queue. Tasks and their sandbox copies are deleted after 2 hours.
 - State-changing requests must come from the same origin.
@@ -85,7 +85,7 @@ The hosted demo runs the same code in a Docker container on Render (free tier) w
 - The container holds only synthetic demo workspaces. Code the agent writes runs only inside the container, with a scrubbed environment and a timeout.
 
 ## Known limitations
-- A single execution queue, and one workspace per task.
+- One workspace per task; up to three tasks run at once.
 - Edits are text replacements or whole-file writes. No multi-file atomic patches yet.
 - Quality depends on the free Workers AI model. Invalid JSON gets one correction retry, then the task fails visibly.
 - The only test runners are Python and Node.

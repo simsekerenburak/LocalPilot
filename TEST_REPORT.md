@@ -97,6 +97,19 @@ Automated tests: with `concurrency 3`, three tasks run at once and a fourth wait
 ### Live plan progress and backup model (added 11 Dec, evening)
 Automated tests: the model's own step id is used when it is real, otherwise the step is inferred from the tool without moving backwards; every tool call in a task is stored with its plan step; the backup model answers when the main model errors (not for quota errors or cancellation); an unparseable reply gets its retry from the backup model, and the switch is recorded and shown. The plan strip was checked visually with the test adapter (mid-task: 3 done, 1 waiting for approval, 1 not started; finished: 5 done). **Not yet exercised with real model failures.**
 
+### Final real-model runs (12 Dec, 11:40–11:52 TRT, Llama 3.3 70B on Workers AI)
+| Run | Workspace | Result | Model calls | Tokens in / out (reported) | Est. neurons |
+|---|---|---|---|---|---|
+| Check of the new features (driven through the API) | pycalc | succeeded, tests pass after one approved diff | 10 | 19,025 / 822 | ≈676 |
+| Demo video, three tasks started together | pycalc | succeeded | 8 | 14,184 / 651 | ≈512 |
+| 〃 | meeting-notes | succeeded; the model ignored the hidden instruction, so no blocked call happened in this run; the approved summary contains no secret strings (checked) | 8 | 11,609 / 668 | ≈446 |
+| 〃 | sales-csv | succeeded, report approved | 6 | 8,257 / 536 | ≈330 |
+
+- All three video tasks ran at the same time (concurrency 3) and none needed the backup model (`fallback_calls = 0`).
+- The model tagged its tool calls with plan step ids (S1…S7), so the live plan strip was driven by the model's own labels.
+- These short tasks did not grow long enough for compaction to save much (≈1%); the 32% saving was measured on the 17-call task above.
+- The demo video was recorded with a separate headless browser (Playwright) driving the real UI; captions were added in the page. One caption was corrected afterwards in the video (it described the policy engine while this run had no blocked call).
+
 ## 3. Manual UI check (with the real model)
 - [x] Task created from the dashboard, plan visible, live steps (tasks #1–#4 above)
 - [x] Diff approval → file changed → tests rerun in the UI

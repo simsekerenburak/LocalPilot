@@ -23,6 +23,8 @@ Everything outside `legacy/`. See `git log`: every commit after `659637d` was ma
 - Workers AI REST adapter (`src/model.js`)
 - Local HTTP API with SSE and localhost/Origin guard (`src/server.js`)
 - Web UI: dashboard, per-task chat, approvals, history, settings (`public/`)
+- Public demo mode with per-visitor isolation, and a Cloudflare Worker model proxy (`deploy/model-proxy`)
+- Parallel tasks, context compaction with a token/cost meter, live plan progress, backup model (`src/context.js`, `src/agent.js`, `src/model.js`)
 - Synthetic demo workspaces, automated tests, measurement script, documentation
 
 ## Team
