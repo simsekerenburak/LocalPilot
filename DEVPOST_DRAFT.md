@@ -54,4 +54,4 @@ Claude (Anthropic) co-wrote the code and docs; Cloudflare Workers AI is the runt
 
 ## Links
 - Repo: https://github.com/simsekerenburak/LocalPilot
-- Demo video: [YouTube link]
+- Demo video: https://youtu.be/82Sc7LsAXhg

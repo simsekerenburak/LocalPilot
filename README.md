@@ -4,7 +4,7 @@ LocalPilot runs on your own computer. You describe a task in plain language, and
 
 Built for **FRONTIER//26 — SHIP track**.
 
-**Demo video:** on the Devpost submission page (1:44, real model, three tasks in parallel) · **Run it:** `node server.js` (see Quick start) It grew out of the PC agent of my personal assistant project "BEŞ" (see `legacy/` and `CONTRIBUTIONS.md`).
+**Demo video:** https://youtu.be/82Sc7LsAXhg (1:44, real model, three tasks in parallel) · **Run it:** `node server.js` (see Quick start) It grew out of the PC agent of my personal assistant project "BEŞ" (see `legacy/` and `CONTRIBUTIONS.md`).
 
 ## What it does
 - **Plans → acts → verifies → reports.** The model produces a structured plan (step id, goal, tool, dependencies, risk, success condition). It then calls tools one at a time and finishes with a report built from what actually happened.
